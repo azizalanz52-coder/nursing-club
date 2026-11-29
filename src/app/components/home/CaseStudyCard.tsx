@@ -23,8 +23,8 @@ export default function CaseStudyCard() {
   const [open, setOpen] = useState(false);
 
   return (
-    <section className="w-full max-w-5xl mx-auto px-4 my-10" dir="rtl">
-      <div className="relative overflow-hidden rounded-[2.2rem] border-2 border-[#F5D061] bg-gradient-to-br from-[#4a0714] via-[#630517] to-[#8c1c32] p-6 text-white shadow-2xl sm:p-8">
+    <section data-home-mobile className="w-full bg-[#FBF8F1] px-4 py-14" dir="rtl">
+      <div data-home-panel className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-[2.2rem] border-2 border-[#F5D061] bg-gradient-to-br from-[#4a0714] via-[#630517] to-[#8c1c32] p-6 text-white shadow-2xl sm:p-8">
         <div className="pointer-events-none absolute -top-16 -left-10 text-[#F5D061]/15">
           <ClubIcon name="trophy" size={120} />
         </div>

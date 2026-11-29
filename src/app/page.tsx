@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Hero from "./components/Hero";
+import HomeScroll from "./components/home/HomeScroll";
 import About from "./components/home/About";
 import EventsPreview from "./components/home/EventsPreview";
 import CaseStudyCard from "./components/home/CaseStudyCard";
@@ -15,20 +16,21 @@ import RcqButton from "./components/RcqButton";
 
 export default function Home() {
   return (
-    <main>
+    <main data-home-root>
+      <HomeScroll />
       <RcqButton />
       <Hero />
       <MonthCelebrationBanner />
       <About />
       
       {/* قسم الوصول السريع لصفحة الرؤساء والقادة - بتصميم عنابي وذهبي ملوكي متدرج */}
-      <section className="py-16 px-4 sm:px-6 bg-gradient-to-br from-[#630517] via-[#4d0312] to-[#31010a] text-white border-y-2 border-[#F5D061]/30 relative overflow-hidden shadow-2xl">
+      <section data-home="leaders" data-home-mobile className="py-16 px-4 sm:px-6 bg-gradient-to-br from-[#630517] via-[#4d0312] to-[#31010a] text-white border-y-2 border-[#F5D061]/30 relative overflow-hidden shadow-2xl">
         {/* إضاءات وتوهجات جمالية بالخلفية */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,208,97,0.12)_0%,transparent_70%)] pointer-events-none" />
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#F5D061]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-[#630517]/40 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-4xl mx-auto text-center space-y-6 relative z-10">
+        <div data-home="leaders-panel" className="max-w-4xl mx-auto text-center space-y-6 relative z-10">
           <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#F5D061]/15 text-[#F5D061] text-xs font-black uppercase tracking-wider border border-[#F5D061]/30 backdrop-blur-md shadow-inner">
             <ClubIcon name="crown" size={14} />
             <span>الهيكل القيادي والتنظيمي</span>
@@ -54,8 +56,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-12 px-4 sm:px-6">
-        <div className="max-w-4xl mx-auto rounded-[32px] overflow-hidden bg-gradient-to-br from-[#3a020c] via-[#630517] to-[#4A030F] p-8 sm:p-12 relative shadow-[0_20px_50px_rgba(99,5,23,0.18)]">
+      <section data-home="newsletter" data-home-mobile className="bg-[#FBF8F1] py-12 px-4 sm:px-6">
+        <div data-home="newsletter-card" className="max-w-4xl mx-auto rounded-[32px] overflow-hidden bg-gradient-to-br from-[#3a020c] via-[#630517] to-[#4A030F] p-8 sm:p-12 relative shadow-[0_20px_50px_rgba(99,5,23,0.18)]">
           <div className="absolute -top-20 left-[-8%] h-64 w-64 rounded-full bg-[#F5D061]/15 blur-3xl pointer-events-none" />
           <div className="relative z-10 text-center space-y-6">
             <span className="inline-block px-4 py-1.5 bg-[#F5D061]/15 text-[#F5D061] text-xs font-black rounded-full border border-[#F5D061]/30">

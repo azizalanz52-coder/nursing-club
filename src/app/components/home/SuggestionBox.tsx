@@ -38,7 +38,7 @@ export default function SuggestionBox() {
   };
 
   return (
-    <section className="relative py-24 bg-gradient-to-br from-[#36020A] via-[#630517] to-[#4A030F] border-t border-[#F5D061]/20 overflow-hidden" dir="rtl">
+    <section data-home-mobile className="relative overflow-hidden border-t border-[#630517]/10 bg-[#FBF8F1] py-24" dir="rtl">
       
       {/* هالأت الإضاءة المتوهجة الخلفية */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[#F5D061]/15 rounded-full blur-[130px] pointer-events-none animate-pulse" />
@@ -47,7 +47,7 @@ export default function SuggestionBox() {
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* صندوق النموذج بتصميم زجاجي متطور وفاخر */}
-        <div className="bg-white/95 backdrop-blur-2xl rounded-[2.55rem] p-8 sm:p-14 border-2 border-[#F5D061]/40 shadow-[0_25px_60px_rgba(0,0,0,0.5)] relative overflow-hidden group">
+        <div data-home-panel className="bg-white/95 backdrop-blur-2xl rounded-[2.55rem] p-8 sm:p-14 border-2 border-[#F5D061]/40 shadow-[0_25px_60px_rgba(0,0,0,0.5)] relative overflow-hidden group">
           
           {/* إطار ليزري متوهج خفيف */}
           <div className="absolute -inset-1 bg-gradient-to-r from-[#F5D061] via-amber-300 to-[#630517] rounded-[2.6rem] blur-sm opacity-25 group-hover:opacity-50 transition duration-1000 pointer-events-none" />

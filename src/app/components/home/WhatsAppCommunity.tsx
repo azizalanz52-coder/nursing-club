@@ -8,14 +8,12 @@ export default function WhatsAppCommunity() {
   const communityLink = "https://chat.whatsapp.com/Hz2RnzkW0oEHh1vvttSiPF";
 
   return (
-    <section className="relative py-20 bg-gradient-to-b from-white via-slate-50 to-white overflow-hidden" dir="rtl">
-      
-      {/* خلفية جمالية متوهجة */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[#25D366]/10 rounded-full blur-[140px] pointer-events-none" />
+    <section data-home-mobile className="relative py-20 bg-gradient-to-br from-[#630517] via-[#4d0312] to-[#31010a] overflow-hidden" dir="rtl">
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[#F5D061]/10 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="relative z-10 max-w-5xl mx-auto px-6">
         
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#630517] via-[#850E24] to-[#630517] border-2 border-[#D4AF37]/60 shadow-2xl p-8 sm:p-12 text-center text-white space-y-6">
+        <div data-home-panel className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#630517] via-[#850E24] to-[#630517] border-2 border-[#D4AF37]/60 shadow-2xl p-8 sm:p-12 text-center text-white space-y-6">
           
           {/* شارة علوية */}
           <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-[#D4AF37]/40 text-[#D4AF37] text-xs sm:text-sm font-black tracking-widest uppercase shadow-lg">

@@ -5,7 +5,6 @@ import Navbar from './components/Navbar';
 import OpeningSplash from './components/OpeningSplash';
 import ClubNoticeHost from './components/ClubNotice';
 import MonthCelebrationNotice from './components/MonthCelebrationNotice';
-import AwardPopper from './components/AwardPopper';
 import SpecialCertGreetingHost from './components/SpecialCertGreeting';
 import { warmPublicCloud } from './lib/cloudCache';
 
@@ -40,7 +39,6 @@ export default function AppShell({
   return (
     <>
       <Navbar />
-      <AwardPopper />
       <SpecialCertGreetingHost />
       {children}
       {showSplash ? <OpeningSplash /> : null}

@@ -33,10 +33,10 @@ export default function EventsPreview() {
   }, []);
 
   return (
-    <section className="py-20 bg-[#630517] text-white" dir="rtl">
+    <section data-home="events" className="py-20 bg-[#630517] text-white" dir="rtl">
       <div className="max-w-7xl mx-auto px-6">
 
-        <div className="flex flex-row justify-between items-center mb-16 gap-4">
+        <div data-home-panel data-home-mobile className="flex flex-row justify-between items-center mb-16 gap-4">
           <div className="space-y-3 text-right">
             <span className="inline-block px-4 py-1.5 rounded-full bg-[#F5D061]/20 text-[#F5D061] text-xs font-black tracking-widest uppercase border border-[#F5D061]/30">
               أنشطة وفعاليات النادي
@@ -73,12 +73,14 @@ export default function EventsPreview() {
             {eventsList.map((event, index) => (
               <div
                 key={event.id || `${event.title}-${index}`}
+                data-home-card
                 className="relative rounded-3xl overflow-hidden shadow-2xl flex flex-col justify-between group min-h-[420px] bg-slate-950 border border-[#F5D061]/30 transition-all hover:scale-[1.02]"
               >
                 <div className="absolute inset-0 z-0 overflow-hidden bg-slate-950">
                   <img
                     src={event.poster && event.poster.trim() !== "" ? event.poster : "/header-banner.png"}
                     alt={event.title}
+                    data-home-photo
                     className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "/header-banner.png";
