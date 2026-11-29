@@ -162,9 +162,24 @@ export default function Hero() {
 
   const [cycle, setCycle] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [motionMobile, setMotionMobile] = useState(false);
 
   useEffect(() => {
-    if (reduce) return;
+    if (reduce === true) {
+      setArmed(true);
+      return;
+    }
+    const splash = window.sessionStorage.getItem('nurs_splash_seen') !== '1';
+    const timer = window.setTimeout(() => {
+      setMotionMobile(window.innerWidth < 768);
+      setArmed(true);
+    }, splash ? 2500 : 30);
+    return () => window.clearTimeout(timer);
+  }, [reduce]);
+
+  useEffect(() => {
+    if (!armed || reduce === true) return;
     let cancelled = false;
     let timer = 0;
     const arm = () => {
@@ -184,7 +199,7 @@ export default function Hero() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [reduce]);
+  }, [armed, reduce]);
 
   useEffect(() => {
     const cached = peekCloudCollection<ClubEvent>('site_events');
@@ -212,53 +227,56 @@ export default function Hero() {
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[46vmin] w-[46vmin] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#F5D061]/25" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[74vmin] w-[74vmin] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#F5D061]/15" />
 
-      <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-[70vmin] w-[min(860px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(20,3,8,0.94)_0%,rgba(20,3,8,0.78)_46%,transparent_74%)]" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-[32vmin] w-[min(260px,52vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(20,3,8,0.28)_0%,rgba(20,3,8,0.08)_42%,transparent_70%)]" />
       <div key={cycle} className="pointer-events-none relative z-30 flex h-full flex-col items-center justify-center px-6 text-center">
         <motion.p
-          initial={reduce ? false : { opacity: 0, y: 18 }}
-          animate={leaving ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : leaving ? 1 : 1.4, delay: leaving || reduce ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="mb-5 text-xs font-black tracking-[0.18em] text-[#F5D061] sm:text-base sm:tracking-[0.28em]"
+          initial={{ opacity: 0, y: 18 }}
+          animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -10 : 18 }}
+          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.55 : 1.2, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
+          style={!armed && reduce !== true ? { opacity: 0 } : undefined}
+          className="mb-4 max-w-full whitespace-nowrap px-4 text-sm font-black text-[#F5D061] sm:text-base"
         >
           جامعة حفر الباطن
         </motion.p>
-        <h1 className="text-5xl font-black leading-[1.2] text-[#FFF6D6] drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)] sm:text-8xl sm:leading-[1.15] md:text-9xl">
+        <h1 className="overflow-visible text-5xl font-black leading-[1.7] text-[#FFF6D6] drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)] sm:text-8xl sm:leading-[1.5] md:text-9xl">
           <motion.span
-            className="block px-3 py-1"
-            initial={reduce ? false : { opacity: 0, y: 30 }}
-            animate={leaving ? { opacity: 0, y: -16 } : { opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : leaving ? 1 : 1.5, delay: leaving || reduce ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+            style={!armed && reduce !== true ? { opacity: 0 } : undefined}
+            className="block overflow-visible px-3 pb-3 pt-1"
+            initial={{ opacity: 0, y: 28 }}
+            animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -14 : 28 }}
+            transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.6 : 1.35, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.08 : 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
             نادي
           </motion.span>
           <motion.span
-            className="block px-3 py-1 text-[#F5D061]"
-            initial={reduce ? false : { opacity: 0, y: 34 }}
-            animate={leaving ? { opacity: 0, y: -16 } : { opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : leaving ? 1 : 1.5, delay: leaving || reduce ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
+            style={!armed && reduce !== true ? { opacity: 0 } : undefined}
+            className="block overflow-visible px-3 pb-4 pt-1 text-[#F5D061]"
+            initial={{ opacity: 0, y: 28 }}
+            animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -14 : 28 }}
+            transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.6 : 1.35, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.16 : 0.75, ease: [0.22, 1, 0.36, 1] }}
           >
             التمريض
           </motion.span>
         </h1>
         <motion.span
           aria-hidden
-          initial={reduce ? false : { scaleX: 0, opacity: 0 }}
-          animate={leaving ? { opacity: 0 } : { scaleX: 1, opacity: 1 }}
-          transition={{ duration: reduce ? 0 : leaving ? 0.8 : 1.1, delay: leaving || reduce ? 0 : 1.35, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ scaleX: 0, opacity: 0 }}
+          animate={reduce === true || (armed && !leaving) ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }}
+          transition={{ duration: reduce === true ? 0 : leaving ? 0.6 : motionMobile ? 0.45 : 1, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.24 : 1.15, ease: [0.22, 1, 0.36, 1] }}
           className="mt-4 h-1 w-24 origin-center rounded-full bg-[#F5D061]"
         />
         <motion.p
-          initial={reduce ? false : { opacity: 0, y: 18 }}
-          animate={leaving ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : leaving ? 1 : 1.4, delay: leaving || reduce ? 0 : 1.55, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 16 }}
+          animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -10 : 16 }}
+          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.55 : 1.2, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.28 : 1.35, ease: [0.22, 1, 0.36, 1] }}
           className="mt-5 max-w-xl px-1 text-base font-bold leading-relaxed text-[#FFF6D6] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-2xl"
         >
           معرفة تُصقل، وقيادة تُبنى، وأثر يصنعه طلبة كلية التمريض.
         </motion.p>
         <motion.div
-          initial={reduce ? false : { opacity: 0, y: 16 }}
-          animate={leaving ? { opacity: 0, y: -8 } : { opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : leaving ? 1 : 1.2, delay: leaving || reduce ? 0 : 1.9, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 14 }}
+          animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -8 : 14 }}
+          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.5 : 1.1, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.36 : 1.6, ease: [0.22, 1, 0.36, 1] }}
         >
           <Link
             href="/discover"

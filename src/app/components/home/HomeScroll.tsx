@@ -17,6 +17,7 @@ function pinStory(
   trigger: Element,
   build: (timeline: gsap.core.Timeline) => void,
   distance: number,
+  snap: boolean,
 ) {
   const timeline = gsap.timeline({
     scrollTrigger: {
@@ -24,9 +25,10 @@ function pinStory(
       pin: true,
       start: 'top top',
       end: `+=${distance}`,
-      scrub: 1,
+      scrub: snap ? 1 : 0.35,
       anticipatePin: 1,
-      snap: SNAP,
+      snap: snap ? SNAP : undefined,
+      fastScrollEnd: false,
     },
   });
   build(timeline);
@@ -60,21 +62,21 @@ export default function HomeScroll() {
       cards.forEach((card, index) => {
         cardTweens.push(
           gsap.from(card, {
-            y: desktop ? 64 : 18,
-            rotation: desktop ? (index % 2 === 0 ? 6 : -6) : 0,
-            scale: desktop ? 0.9 : 0.98,
+            y: desktop ? 64 : 48,
+            rotation: (index % 2 === 0 ? 1 : -1) * (desktop ? 6 : 4),
+            scale: desktop ? 0.9 : 0.92,
             autoAlpha: 0,
             transformOrigin: 'center center',
             scrollTrigger: {
               trigger: card,
               start: 'top 92%',
-              end: desktop ? 'top 58%' : 'top 74%',
-              scrub: desktop ? 1 : 0.2,
+              end: desktop ? 'top 58%' : 'top 60%',
+              scrub: desktop ? 1 : 0.35,
             },
           }),
         );
         const photo = card.querySelector('[data-home-photo]');
-        if (photo && desktop) {
+        if (photo) {
           cardTweens.push(
             gsap.fromTo(
               photo,
@@ -86,7 +88,7 @@ export default function HomeScroll() {
                   trigger: card,
                   start: 'top 90%',
                   end: 'bottom 35%',
-                  scrub: 1,
+                  scrub: desktop ? 1 : 0.35,
                 },
               },
             ),
@@ -98,6 +100,7 @@ export default function HomeScroll() {
     mm.add(
       {
         desktop: '(min-width: 768px)',
+        mobile: '(max-width: 767px)',
         reduce: '(prefers-reduced-motion: reduce)',
       },
       (context) => {
@@ -109,6 +112,7 @@ export default function HomeScroll() {
         }
         mode = desktop ? 'desktop' : 'mobile';
         const q = gsap.utils.selector(root);
+        const reach = desktop ? 1 : 0.62;
 
         if (desktop) {
           const about = q<HTMLElement>('[data-home="about"]')[0];
@@ -135,7 +139,7 @@ export default function HomeScroll() {
                   { y: 0, autoAlpha: 1, stagger: 0.12, duration: 0.4 },
                 )
                 .addLabel('end');
-            }, 500);
+            }, 500, true);
           }
 
           const leaders = q<HTMLElement>('[data-home="leaders"]')[0];
@@ -150,7 +154,7 @@ export default function HomeScroll() {
                   { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.55, transformOrigin: 'center center' },
                 )
                 .addLabel('end');
-            }, 420);
+            }, 420, true);
           }
 
           const newsletter = q<HTMLElement>('[data-home="newsletter"]')[0];
@@ -165,7 +169,7 @@ export default function HomeScroll() {
                   { scale: 1, y: 0, autoAlpha: 1, duration: 0.6, transformOrigin: 'center center' },
                 )
                 .addLabel('end');
-            }, 380);
+            }, 380, true);
           }
 
           q<HTMLElement>('[data-home-panel]').forEach((panel) => {
@@ -187,21 +191,78 @@ export default function HomeScroll() {
             );
           });
         } else {
-          q<HTMLElement>('[data-home-mobile]').forEach((panel) => {
-            gsap.from(panel, {
-              y: 16,
-              autoAlpha: 0,
-              duration: 0.35,
-              scrollTrigger: {
-                trigger: panel,
-                start: 'top 94%',
-                end: 'top 76%',
-                scrub: 0.2,
-                fastScrollEnd: true,
+          const about = q<HTMLElement>('[data-home="about"]')[0];
+          if (about) {
+            gsap.set(about, { minHeight: '100svh', display: 'flex', alignItems: 'center', justifyContent: 'center' });
+            pinStory(about, (timeline) => {
+              timeline
+                .addLabel('start')
+                .fromTo(
+                  q('[data-home="about-title"]'),
+                  { scale: 0.82, y: 24, autoAlpha: 0.5 },
+                  { scale: 1, y: 0, autoAlpha: 1, duration: 0.4, transformOrigin: 'center center' },
+                )
+                .addLabel('copy')
+                .fromTo(
+                  q('[data-home="about-copy"]'),
+                  { y: 20, autoAlpha: 0.45 },
+                  { y: 0, autoAlpha: 1, stagger: 0.08, duration: 0.35 },
+                )
+                .addLabel('end');
+            }, Math.round(500 * reach), false);
+          }
+
+          const leaders = q<HTMLElement>('[data-home="leaders"]')[0];
+          if (leaders) {
+            gsap.set(leaders, { minHeight: '100svh', display: 'flex', alignItems: 'center', justifyContent: 'center' });
+            pinStory(leaders, (timeline) => {
+              timeline
+                .addLabel('start')
+                .fromTo(
+                  q('[data-home="leaders-panel"]'),
+                  { scale: 0.88, y: 28, autoAlpha: 0.45 },
+                  { scale: 1, y: 0, autoAlpha: 1, duration: 0.5, transformOrigin: 'center center' },
+                )
+                .addLabel('end');
+            }, Math.round(420 * reach), false);
+          }
+
+          const newsletter = q<HTMLElement>('[data-home="newsletter"]')[0];
+          if (newsletter) {
+            gsap.set(newsletter, { minHeight: '100svh', display: 'flex', alignItems: 'center', justifyContent: 'center' });
+            pinStory(newsletter, (timeline) => {
+              timeline
+                .addLabel('start')
+                .fromTo(
+                  q('[data-home="newsletter-card"]'),
+                  { scale: 0.9, y: 32, autoAlpha: 0.4 },
+                  { scale: 1, y: 0, autoAlpha: 1, duration: 0.5, transformOrigin: 'center center' },
+                )
+                .addLabel('end');
+            }, Math.round(380 * reach), false);
+          }
+
+          q<HTMLElement>('[data-home-panel]').forEach((panel) => {
+            gsap.fromTo(
+              panel,
+              { y: 36, scale: 0.94, autoAlpha: 0.4 },
+              {
+                y: 0,
+                scale: 1,
+                autoAlpha: 1,
+                transformOrigin: 'center center',
+                scrollTrigger: {
+                  trigger: panel,
+                  start: 'top 90%',
+                  end: 'top 55%',
+                  scrub: 0.35,
+                },
               },
-            });
+            );
           });
         }
+
+        ScrollTrigger.refresh();
 
         bindCards();
       },
