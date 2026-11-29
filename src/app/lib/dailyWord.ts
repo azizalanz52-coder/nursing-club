@@ -1,6 +1,8 @@
+import { EXTRA_WORDS } from './wordBank';
+
 const RIYADH_OFFSET_MS = 3 * 60 * 60 * 1000;
 
-export const DAILY_WORDS = [
+const CORE_WORDS = [
   'إسعاف', 'ضمادة', 'عيادة', 'صيدلة', 'حرارة', 'إغماء', 'تضميد', 'وقاية', 'مناعة', 'شريان',
   'غثيان', 'إسهال', 'كمامة', 'تطعيم', 'فيروس', 'إنعاش', 'طوارئ', 'نظافة', 'عناية', 'ممرضة',
   'جراحة', 'تخدير', 'عملية', 'مثانة', 'صفائح', 'كريات', 'طفيلي', 'سرطان', 'تشخيص', 'صيدلي',
@@ -10,6 +12,8 @@ export const DAILY_WORDS = [
   'قولون', 'زائدة', 'درقية', 'غضروف', 'حنجرة', 'أسنان', 'تنفسي', 'وريدي', 'موضعي', 'تأهيل',
   'تعافي', 'نقاهة', 'طبيعي', 'تدليك', 'لاصقة', 'تأثير', 'جانبي', 'علامة', 'تعقيم', 'هرمون',
 ] as const;
+
+export const DAILY_WORDS = [...CORE_WORDS, ...EXTRA_WORDS.map((item) => item.word)];
 
 const WORD_HINTS = {
   إسعاف: 'خدمة',
@@ -92,10 +96,12 @@ const WORD_HINTS = {
   علامة: 'دليل',
   تعقيم: 'إجراء',
   هرمون: 'مادة',
-} satisfies Record<(typeof DAILY_WORDS)[number], string>;
+} satisfies Record<(typeof CORE_WORDS)[number], string>;
+
+const extraHints = new Map(EXTRA_WORDS.map((item) => [item.word, item.hint]));
 
 export function wordHint(word: string) {
-  return WORD_HINTS[word as keyof typeof WORD_HINTS] || 'طبي';
+  return WORD_HINTS[word as keyof typeof WORD_HINTS] || extraHints.get(word) || 'صحي';
 }
 
 export type LetterMark = 'correct' | 'present' | 'absent';
