@@ -56,6 +56,15 @@ html[lang="ar"] :is(header, footer) :is(a, button, span, p) {
   letter-spacing: 0;
 }
 
+@keyframes sponsor-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+.sponsor-track {
+  animation: sponsor-marquee 28s linear infinite;
+}
+
 @keyframes discover-shine {
   0% { transform: translateX(-130%) skewX(-18deg); }
   100% { transform: translateX(220%) skewX(-18deg); }
@@ -144,7 +153,8 @@ html[lang="ar"] :is(header, footer) :is(a, button, span, p) {
   .discover-float,
   .leader-logo-mark,
   .leader-logo-glow,
-  .leader-card-shine::after {
+  .leader-card-shine::after,
+  .sponsor-track {
     animation: none;
   }
 }

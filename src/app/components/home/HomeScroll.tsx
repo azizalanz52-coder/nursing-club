@@ -6,9 +6,17 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+function orderedReveals(block: Element) {
+  const items = [...block.querySelectorAll<HTMLElement>(':scope [data-home-reveal]')];
+  const titleIndex = items.findIndex((el) => el.matches('h2') || !!el.querySelector('h2'));
+  if (titleIndex <= 0) return items;
+  const title = items[titleIndex];
+  return [title, ...items.filter((_, index) => index !== titleIndex)];
+}
+
 function reveal(items: HTMLElement[], trigger: Element, y: number) {
   if (!items.length) return null;
-  const stagger = items.length > 1 ? Math.min(0.09, 0.5 / (items.length - 1)) : 0;
+  const [title, ...rest] = items;
   const tween = gsap.timeline({
     scrollTrigger: {
       trigger,
@@ -16,13 +24,23 @@ function reveal(items: HTMLElement[], trigger: Element, y: number) {
       toggleActions: 'play none none reverse',
     },
   });
-  tween.from(items, {
-    y,
+  tween.from(title, {
+    y: y + 4,
     autoAlpha: 0,
-    duration: 0.62,
+    duration: 0.7,
     ease: 'power2.out',
-    stagger,
-    immediateRender: false,
+  }, 0);
+  if (rest.length) {
+    tween.from(rest, {
+      y,
+      autoAlpha: 0,
+      duration: 0.65,
+      ease: 'power2.out',
+      stagger: 0.16,
+    }, 0.34);
+  }
+  items.forEach((item) => {
+    if (item.hasAttribute('data-home-card')) item.dataset.revealed = '1';
   });
   if (trigger.getBoundingClientRect().top < window.innerHeight * 0.82) tween.progress(1);
   return tween;
@@ -57,15 +75,14 @@ export default function HomeScroll() {
     };
 
     const bindBlock = (block: Element, y: number) => {
-      const items = [...block.querySelectorAll<HTMLElement>(':scope [data-home-reveal]')];
-      const tween = reveal(items, block, y);
+      const tween = reveal(orderedReveals(block), block, y);
       if (tween) tweens.push(tween);
     };
 
     const bind = () => {
       clear();
       if (mode === 'off') return;
-      const y = mode === 'desktop' ? 22 : 16;
+      const y = mode === 'desktop' ? 16 : 12;
       root.querySelectorAll('section, footer').forEach((block) => bindBlock(block, y));
       ScrollTrigger.refresh();
       showIfPassed();
@@ -86,29 +103,39 @@ export default function HomeScroll() {
 
     const eventsRoot = root.querySelector('[data-home="events"]');
     let lastCards = eventsRoot?.querySelectorAll('[data-home-card]').length ?? -1;
+    const eventsTween = () => tweens.find((tween) => tween.scrollTrigger?.trigger === eventsRoot);
     const bindEvents = () => {
       if (!eventsRoot || mode === 'off') return;
-      const y = mode === 'desktop' ? 22 : 16;
-      const cards = [...eventsRoot.querySelectorAll<HTMLElement>('[data-home-card]')].filter(
-        (card) => card.dataset.revealed !== '1',
-      );
-      cards.forEach((card, index) => {
-        card.dataset.revealed = '1';
-        const tween = gsap.from(card, {
-          y,
-          autoAlpha: 0,
-          duration: 0.62,
-          delay: Math.min(index * 0.08, 0.24),
-          ease: 'power2.out',
-          immediateRender: false,
-          scrollTrigger: {
-            trigger: card,
-            start: 'top 82%',
-            toggleActions: 'play none none reverse',
-          },
+      const cards = [...eventsRoot.querySelectorAll<HTMLElement>('[data-home-card]')];
+      const fresh = cards.filter((card) => card.dataset.revealed !== '1');
+      if (!fresh.length) return;
+      const current = eventsTween();
+      const started = !!current && current.totalProgress() > 0.001;
+      if (!started) {
+        if (current) {
+          tweens = tweens.filter((tween) => tween !== current);
+          current.scrollTrigger?.kill();
+          current.kill();
+        }
+        gsap.set(eventsRoot.querySelectorAll('[data-home-reveal]'), {
+          clearProps: 'transform,opacity,visibility',
         });
-        if (card.getBoundingClientRect().top < window.innerHeight * 0.82) tween.progress(1);
-        tweens.push(tween);
+        const tween = reveal(orderedReveals(eventsRoot), eventsRoot, mode === 'desktop' ? 16 : 12);
+        if (tween) tweens.push(tween);
+        cards.forEach((card) => {
+          card.dataset.revealed = '1';
+        });
+        return;
+      }
+      fresh.forEach((card, index) => {
+        card.dataset.revealed = '1';
+        gsap.fromTo(card, { y: 12, autoAlpha: 0 }, {
+          y: 0,
+          autoAlpha: 1,
+          duration: 0.65,
+          delay: index * 0.16,
+          ease: 'power2.out',
+        });
       });
     };
     const observer = new MutationObserver(() => {

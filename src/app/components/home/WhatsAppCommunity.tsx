@@ -22,11 +22,11 @@ export default function WhatsAppCommunity() {
           </div>
 
           {/* العنوان الرئيسي */}
-          <div data-home-reveal className="space-y-3">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight drop-shadow-md">
+          <div className="space-y-3">
+            <h2 data-home-reveal className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight drop-shadow-md">
               انضم إلى مجتمع التمريض الرسمي على الواتساب
             </h2>
-            <p className="max-w-2xl mx-auto text-sm sm:text-base text-amber-50/90 leading-relaxed font-medium">
+            <p data-home-reveal className="max-w-2xl mx-auto text-sm sm:text-base text-amber-50/90 leading-relaxed font-medium">
               إعلانات الكلية والتنبيهات الأكاديمية لكل الدفعات تصل هنا.
             </p>
           </div>

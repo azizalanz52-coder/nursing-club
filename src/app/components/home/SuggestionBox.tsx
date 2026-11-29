@@ -56,15 +56,15 @@ export default function SuggestionBox() {
             {/* زخرفة خلفية خفيفة */}
             <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-[#630517]/10 to-transparent rounded-bl-full pointer-events-none" />
 
-            <div data-home-reveal className="mx-auto mb-6 max-w-xl space-y-3 text-center sm:mb-8">
-              <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#630517]/10 border border-[#630517]/30 text-[#630517] text-xs font-black tracking-widest uppercase shadow-sm">
+            <div className="mx-auto mb-6 max-w-xl space-y-3 text-center sm:mb-8">
+              <span data-home-reveal className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#630517]/10 border border-[#630517]/30 text-[#630517] text-xs font-black tracking-widest uppercase shadow-sm">
                 <ClubIcon name="lightbulb" size={14} />
                 <span>صندوق الآراء والمقترحات</span>
               </span>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              <h2 data-home-reveal className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
                 صوتك يهمنا في تطوير نادي التمريض
               </h2>
-              <p className="text-slate-600 text-sm font-medium leading-relaxed">
+              <p data-home-reveal className="text-slate-600 text-sm font-medium leading-relaxed">
                 لديك فكرة فعالية، مقترح لتطوير الأنشطة، أو ملاحظة؟ شاركنا بها وسنقوم بالاطلاع عليها مباشرة.
               </p>
             </div>

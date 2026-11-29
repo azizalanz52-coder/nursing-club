@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Hero from "./components/Hero";
 import HomeScroll from "./components/home/HomeScroll";
 import About from "./components/home/About";
+import SponsorsStrip from "./components/home/SponsorsStrip";
 import EventsPreview from "./components/home/EventsPreview";
 import CaseStudyCard from "./components/home/CaseStudyCard";
 import WhatsAppCommunity from "./components/home/WhatsAppCommunity";
@@ -36,6 +37,7 @@ export default function Home() {
       <HomeScroll />
       <RcqButton />
       <Hero />
+      <SponsorsStrip />
       <MonthCelebrationBanner />
       <About />
       

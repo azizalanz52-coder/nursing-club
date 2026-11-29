@@ -36,25 +36,28 @@ export default function EventsPreview() {
     <section data-home="events" data-rcq-clear="events" className="bg-[#630517] py-10 text-white sm:py-20" dir="rtl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
 
-        <div data-home-panel data-home-mobile data-home-reveal className="mb-8 flex flex-row items-center justify-between gap-4 sm:mb-14">
+        <div data-home-panel data-home-mobile className="mb-8 flex flex-row items-center justify-between gap-4 sm:mb-14">
           <div className="space-y-3 text-right">
-            <span className="inline-block px-4 py-1.5 rounded-full bg-[#F5D061]/20 text-[#F5D061] text-xs font-black tracking-widest uppercase border border-[#F5D061]/30">
+            <span data-home-reveal className="inline-block px-4 py-1.5 rounded-full bg-[#F5D061]/20 text-[#F5D061] text-xs font-black tracking-widest uppercase border border-[#F5D061]/30">
               أنشطة وفعاليات النادي
             </span>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white">
+            <h2 data-home-reveal className="text-4xl sm:text-5xl font-black tracking-tight text-white">
               أحدث الفعاليات
             </h2>
-            <p className="text-slate-200 text-sm sm:text-base">
+            <p data-home-reveal className="text-slate-200 text-sm sm:text-base">
               أقرب ثلاث فعاليات بتاريخها لنادي التمريض بجامعة حفر الباطن.
             </p>
           </div>
 
-          <Link
-            href="/events"
-            className="px-6 py-3 rounded-2xl bg-[#F5D061] text-[#630517] font-black text-xs sm:text-sm shadow-lg hover:brightness-110 transition-all shrink-0"
-          >
-            عرض كل الفعاليات ←
-          </Link>
+          <div data-home-reveal className="shrink-0 self-center">
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-2xl bg-[#F5D061] px-5 py-2.5 text-xs font-black text-[#630517] shadow-lg transition-[filter] hover:brightness-110 sm:px-6 sm:py-3 sm:text-sm"
+            >
+              عرض كل الفعاليات
+              <span aria-hidden>←</span>
+            </Link>
+          </div>
         </div>
 
         {!loaded ? (

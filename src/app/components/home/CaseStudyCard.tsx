@@ -82,14 +82,14 @@ export default function CaseStudyCard() {
             </div>
           </div>
         ) : (
-          <div data-home-reveal className="relative z-10 mt-5 flex flex-wrap gap-2">
-            <Link href="/case-study" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
+          <div className="relative z-10 mt-5 flex flex-wrap gap-2">
+            <Link data-home-reveal href="/case-study" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition-[background-color,color,border-color] hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="stethoscope" size={13} /> دراسة الحالة
             </Link>
-            <Link href="/games/word" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
+            <Link data-home-reveal href="/games/word" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition-[background-color,color,border-color] hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="trophy" size={13} /> تحدي الكلمة
             </Link>
-            <Link href="/games/quiz" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
+            <Link data-home-reveal href="/games/quiz" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition-[background-color,color,border-color] hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="zap" size={13} /> دقيقة إسعاف
             </Link>
           </div>
