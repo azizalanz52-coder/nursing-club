@@ -193,11 +193,22 @@ function mountRcqButton(): () => void {
   };
   const footer = document.querySelector('footer');
   let watch: IntersectionObserver | null = null;
+  let band: IntersectionObserver | null = null;
   if (footer && 'IntersectionObserver' in window) {
     watch = new IntersectionObserver((list) => setAway('footer', list[list.length - 1].isIntersecting), {
       rootMargin: '0px 0px -80px 0px',
     });
     watch.observe(footer);
+  }
+  const clears = [...document.querySelectorAll<HTMLElement>('[data-rcq-clear]')];
+  if (clears.length && 'IntersectionObserver' in window) {
+    band = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const key = entry.target.getAttribute('data-rcq-clear') || 'item';
+        setAway(`clear:${key}`, entry.isIntersecting);
+      });
+    }, { rootMargin: '-86% 0px 0px 0px', threshold: 0 });
+    clears.forEach((el) => band?.observe(el));
   }
   const nearEnd = () => {
     if (watch) return;
@@ -254,6 +265,7 @@ function mountRcqButton(): () => void {
     window.clearTimeout(idle);
     window.clearTimeout(enter);
     if (watch) watch.disconnect();
+    if (band) band.disconnect();
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisibility);

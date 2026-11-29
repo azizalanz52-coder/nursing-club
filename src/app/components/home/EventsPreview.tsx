@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { db } from '../../lib/firebase';
 import { loadCloudCollection, peekCloudCollection } from '../../lib/cloudCache';
-import { latestClubEvents, type ClubEvent } from '../../lib/clubEvents';
+import { closestClubEvents, type ClubEvent } from '../../lib/clubEvents';
 import { ClubIcon } from '../icons';
 import EventMetaChip from '../EventMetaChip';
 
@@ -16,12 +16,12 @@ export default function EventsPreview() {
     let cancelled = false;
     const cached = peekCloudCollection<ClubEvent>('site_events');
     if (cached) {
-      setEventsList(latestClubEvents(cached, 3));
+      setEventsList(closestClubEvents(cached, 3));
       setLoaded(true);
     }
     void loadCloudCollection<ClubEvent>(db, 'site_events')
       .then((list) => {
-        if (!cancelled) setEventsList(latestClubEvents(list, 3));
+        if (!cancelled) setEventsList(closestClubEvents(list, 3));
       })
       .catch((err) => console.error('Error fetching cloud events preview:', err))
       .finally(() => {
@@ -33,10 +33,10 @@ export default function EventsPreview() {
   }, []);
 
   return (
-    <section data-home="events" className="py-20 bg-[#630517] text-white" dir="rtl">
-      <div className="max-w-7xl mx-auto px-6">
+    <section data-home="events" data-rcq-clear="events" className="bg-[#630517] py-10 text-white sm:py-20" dir="rtl">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
 
-        <div data-home-panel data-home-mobile className="flex flex-row justify-between items-center mb-16 gap-4">
+        <div data-home-panel data-home-mobile data-home-reveal className="mb-8 flex flex-row items-center justify-between gap-4 sm:mb-14">
           <div className="space-y-3 text-right">
             <span className="inline-block px-4 py-1.5 rounded-full bg-[#F5D061]/20 text-[#F5D061] text-xs font-black tracking-widest uppercase border border-[#F5D061]/30">
               أنشطة وفعاليات النادي
@@ -45,7 +45,7 @@ export default function EventsPreview() {
               أحدث الفعاليات
             </h2>
             <p className="text-slate-200 text-sm sm:text-base">
-              آخر ثلاث فعاليات نُشرت لنادي التمريض بجامعة حفر الباطن.
+              أقرب ثلاث فعاليات بتاريخها لنادي التمريض بجامعة حفر الباطن.
             </p>
           </div>
 
@@ -58,9 +58,9 @@ export default function EventsPreview() {
         </div>
 
         {!loaded ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-8">
             {[0, 1, 2].map((slot) => (
-              <div key={slot} className="min-h-[420px] rounded-3xl bg-black/20 border border-[#F5D061]/20 animate-pulse" />
+              <div key={slot} className="min-h-[280px] animate-pulse rounded-3xl border border-[#F5D061]/20 bg-black/20 sm:min-h-[420px]" />
             ))}
           </div>
         ) : eventsList.length === 0 ? (
@@ -69,12 +69,13 @@ export default function EventsPreview() {
             <p className="text-sm text-amber-50/80">تظهر في هذا القسم آخر ثلاث فعاليات تُنشر من لوحة التحكم.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-8">
             {eventsList.map((event, index) => (
               <div
                 key={event.id || `${event.title}-${index}`}
                 data-home-card
-                className="relative rounded-3xl overflow-hidden shadow-2xl flex flex-col justify-between group min-h-[420px] bg-slate-950 border border-[#F5D061]/30 transition-all hover:scale-[1.02]"
+                data-home-reveal
+                className="group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-3xl border border-[#F5D061]/30 bg-slate-950 shadow-2xl sm:min-h-[420px]"
               >
                 <div className="absolute inset-0 z-0 overflow-hidden bg-slate-950">
                   <img

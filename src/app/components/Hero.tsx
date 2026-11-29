@@ -10,18 +10,19 @@ import {
   useTransform,
   type MotionValue,
 } from 'framer-motion';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { loadCloudCollection, peekCloudCollection } from '../lib/cloudCache';
-import { latestClubEvents, type ClubEvent } from '../lib/clubEvents';
+import type { ClubEvent } from '../lib/clubEvents';
+import {
+  DEFAULT_HERO_CARDS,
+  HERO_CARDS_DOC,
+  fallbackHeroCards,
+  normalizeHeroCards,
+  type HeroCard,
+} from '../lib/heroCards';
 
-type TunnelItem = { src: string; title: string };
-
-const CLUB_CARDS: TunnelItem[] = [
-  { src: '/club-award-poster.png?v=1', title: 'المركز الأول' },
-  { src: '/club-award-stage.png', title: 'حفل التميز' },
-  { src: '/club-award-poster.png?v=1', title: 'أفضل نادي طلابي' },
-  { src: '/club-award-stage.png', title: 'جامعة حفر الباطن' },
-];
+type TunnelItem = HeroCard;
 
 interface TunnelCardData {
   item: TunnelItem;
@@ -33,13 +34,8 @@ interface TunnelCardData {
   index: number;
 }
 
-function buildCards(items: TunnelItem[]): TunnelCardData[] {
-  const seen = new Set<string>();
-  const deck = [...CLUB_CARDS, ...items].filter((item) => {
-    if (seen.has(item.src)) return false;
-    seen.add(item.src);
-    return true;
-  }).slice(0, 8);
+function layoutCards(items: TunnelItem[]): TunnelCardData[] {
+  const deck = normalizeHeroCards(items);
   return deck.map((item, i) => {
     const goldenAngle = i * 137.5 * (Math.PI / 180);
     return {
@@ -124,7 +120,7 @@ export default function Hero() {
   const rootRef = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const [stage, setStage] = useState({ width: 1200, height: 760, isMobile: false });
-  const [cards, setCards] = useState<TunnelCardData[]>(() => buildCards([]));
+  const [cards, setCards] = useState<TunnelCardData[]>(() => layoutCards(DEFAULT_HERO_CARDS));
   const clock = useMotionValue(0);
   const pointer = useCameraParallax(!reduce);
 
@@ -191,8 +187,8 @@ export default function Hero() {
           setLeaving(false);
           setCycle((value) => value + 1);
           arm();
-        }, 1000);
-      }, 14000);
+        }, 1600);
+      }, 22000);
     };
     arm();
     return () => {
@@ -202,18 +198,58 @@ export default function Hero() {
   }, [armed, reduce]);
 
   useEffect(() => {
-    const cached = peekCloudCollection<ClubEvent>('site_events');
-    const apply = (list: ClubEvent[]) => {
-      const fromEvents = latestClubEvents(list, 6)
-        .filter((event) => event.poster && !event.poster.includes('header-banner'))
-        .map((event) => ({ src: event.poster, title: event.title || 'فعالية النادي' }));
-      setCards(buildCards(fromEvents));
+    let saved: HeroCard[] | null = null;
+    let configured = false;
+    let settingsReady = false;
+    let eventsReady = false;
+    let events: ClubEvent[] = [];
+
+    const publish = () => {
+      if (!settingsReady) return;
+      if (configured) {
+        setCards(layoutCards(saved || []));
+        return;
+      }
+      if (!eventsReady) return;
+      setCards(layoutCards(fallbackHeroCards(events)));
     };
-    if (cached) apply(cached);
+
+    const unsub = onSnapshot(
+      doc(db, HERO_CARDS_DOC[0], HERO_CARDS_DOC[1]),
+      (snap) => {
+        settingsReady = true;
+        configured = snap.exists();
+        saved = configured ? normalizeHeroCards(snap.data()?.cards) : null;
+        publish();
+      },
+      () => {
+        settingsReady = true;
+        configured = false;
+        publish();
+      }
+    );
+
+    const applyEvents = (list: ClubEvent[]) => {
+      eventsReady = true;
+      events = list;
+      publish();
+    };
+    const cached = peekCloudCollection<ClubEvent>('site_events');
+    if (cached) applyEvents(cached);
     void loadCloudCollection<ClubEvent>(db, 'site_events')
-      .then(apply)
-      .catch(() => undefined);
+      .then(applyEvents)
+      .catch(() => applyEvents([]));
+
+    return () => unsub();
   }, []);
+
+  const textEase = [0.22, 1, 0.36, 1] as const;
+  const textDur = reduce === true ? 0 : leaving ? 1.5 : motionMobile ? 1.35 : 2.1;
+  const textDelay = (step: number) => {
+    if (!armed || leaving || reduce === true) return 0;
+    const steps = motionMobile ? [0, 0.55, 1.1, 1.55, 2, 2.45] : [0.35, 0.95, 1.6, 2.2, 2.75, 3.3];
+    return steps[step] ?? 0;
+  };
 
   return (
     <section
@@ -232,7 +268,7 @@ export default function Hero() {
         <motion.p
           initial={{ opacity: 0, y: 18 }}
           animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -10 : 18 }}
-          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.55 : 1.2, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: textDur, delay: textDelay(0), ease: textEase }}
           style={!armed && reduce !== true ? { opacity: 0 } : undefined}
           className="mb-4 max-w-full whitespace-nowrap px-4 text-sm font-black text-[#F5D061] sm:text-base"
         >
@@ -244,7 +280,7 @@ export default function Hero() {
             className="block overflow-visible px-3 pb-3 pt-1"
             initial={{ opacity: 0, y: 28 }}
             animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -14 : 28 }}
-            transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.6 : 1.35, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.08 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: textDur, delay: textDelay(1), ease: textEase }}
           >
             نادي
           </motion.span>
@@ -253,7 +289,7 @@ export default function Hero() {
             className="block overflow-visible px-3 pb-4 pt-1 text-[#F5D061]"
             initial={{ opacity: 0, y: 28 }}
             animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -14 : 28 }}
-            transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.6 : 1.35, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.16 : 0.75, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: textDur, delay: textDelay(2), ease: textEase }}
           >
             التمريض
           </motion.span>
@@ -262,13 +298,13 @@ export default function Hero() {
           aria-hidden
           initial={{ scaleX: 0, opacity: 0 }}
           animate={reduce === true || (armed && !leaving) ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }}
-          transition={{ duration: reduce === true ? 0 : leaving ? 0.6 : motionMobile ? 0.45 : 1, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.24 : 1.15, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: textDur, delay: textDelay(3), ease: textEase }}
           className="mt-4 h-1 w-24 origin-center rounded-full bg-[#F5D061]"
         />
         <motion.p
           initial={{ opacity: 0, y: 16 }}
           animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -10 : 16 }}
-          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.55 : 1.2, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.28 : 1.35, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: textDur, delay: textDelay(4), ease: textEase }}
           className="mt-5 max-w-xl px-1 text-base font-bold leading-relaxed text-[#FFF6D6] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-2xl"
         >
           معرفة تُصقل، وقيادة تُبنى، وأثر يصنعه طلبة كلية التمريض.
@@ -276,7 +312,7 @@ export default function Hero() {
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={reduce === true || (armed && !leaving) ? { opacity: 1, y: 0 } : { opacity: 0, y: leaving ? -8 : 14 }}
-          transition={{ duration: reduce === true ? 0 : leaving ? 0.8 : motionMobile ? 0.5 : 1.1, delay: !armed || leaving || reduce === true ? 0 : motionMobile ? 0.36 : 1.6, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: textDur, delay: textDelay(5), ease: textEase }}
         >
           <Link
             href="/discover"
@@ -290,7 +326,7 @@ export default function Hero() {
       <div className="pointer-events-none absolute inset-0" style={{ transformStyle: 'preserve-3d' }}>
         {cards.map((card) => (
           <TunnelCard
-            key={`${card.item.title}-${card.index}`}
+            key={card.item.id}
             card={card}
             clock={clock}
             pointer={pointer}

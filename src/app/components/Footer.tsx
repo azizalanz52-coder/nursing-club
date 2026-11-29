@@ -3,10 +3,10 @@ import { ClubIcon, SocialIcon } from './icons';
 
 export default function Footer() {
   return (
-    <footer className="bg-[#630517] text-white py-7 border-t border-[#F5D061]/20" dir="rtl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+    <footer data-rcq-clear="footer" className="border-t border-[#F5D061]/20 bg-[#630517] px-0 pb-16 pt-8 text-white sm:pb-8" dir="rtl">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
 
-        <div className="flex flex-col items-center xl:items-start gap-2">
+        <div data-home-reveal className="flex flex-col items-center gap-2 xl:items-start">
           <p className="flex flex-wrap items-center justify-center xl:justify-start gap-x-2 gap-y-1 text-xs text-amber-50/80 font-medium">
             <span className="whitespace-nowrap">جميع الحقوق محفوظة</span>
             <span className="text-[#F5D061]">•</span>
@@ -22,7 +22,7 @@ export default function Footer() {
           </Link>
         </div>
 
-        <div className="flex flex-col items-center gap-3 lg:flex-row lg:flex-wrap lg:justify-center xl:justify-end">
+        <div data-home-reveal className="flex flex-col items-center gap-3 lg:flex-row lg:flex-wrap lg:justify-center xl:justify-end">
           <div className="flex flex-col sm:flex-row items-center gap-2 text-xs font-bold">
             <span className="text-[#F5D061] whitespace-nowrap">صنع بواسطة:</span>
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-white/90">

@@ -26,6 +26,7 @@ import { IconText } from '../components/icons';
 import PlatformBriefingEditor from '../components/admin/PlatformBriefingEditor';
 import CollegeAdministrationEditor from '../components/admin/CollegeAdministrationEditor';
 import FaqEditor from '../components/admin/FaqEditor';
+import HeroCardsEditor from '../components/admin/HeroCardsEditor';
 import GamesActivity from '../components/admin/GamesActivity';
 import GamesRadar from '../components/admin/GamesRadar';
 import CaseStudyCompetitionVotes from '../components/admin/CaseStudyCompetitionVotes';
@@ -220,7 +221,7 @@ export default function AdminDashboard() {
   const [isSystemAdminUser, setIsSystemAdminUser] = useState<boolean>(false);
   const [isPresidentsRole, setIsPresidentsRole] = useState<boolean>(false);
   const [adminReady, setAdminReady] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'users-manager' | 'discover' | 'passion' | 'events' | 'banners' | 'team' | 'requests' | 'partners' | 'suggestions' | 'escalated-reports' | 'historical-vault' | 'performance-radar' | 'media-committee' | 'design-committee' | 'student-achievements' | 'certificates' | 'case-study' | 'weekly-newsletter' | 'scientific-texts' | 'platform-briefing' | 'college-admin' | 'faq' | 'games' | 'games-radar'>('case-study');
+  const [activeTab, setActiveTab] = useState<'users-manager' | 'discover' | 'passion' | 'events' | 'banners' | 'team' | 'requests' | 'partners' | 'suggestions' | 'escalated-reports' | 'historical-vault' | 'performance-radar' | 'media-committee' | 'design-committee' | 'student-achievements' | 'certificates' | 'case-study' | 'weekly-newsletter' | 'scientific-texts' | 'platform-briefing' | 'college-admin' | 'faq' | 'games' | 'games-radar' | 'hero-cards'>('case-study');
 
   const [isRegistrationClosed, setIsRegistrationClosed] = useState<boolean>(false);
 
@@ -3393,6 +3394,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
             { id: 'faq', label: '❓ الأسئلة الشائعة' },
             { id: 'discover', label: '🖼️ معرض "اكتشف النادي"' },
             { id: 'passion', label: '✨ بطاقة "شغف وعطاء"' },
+            { id: 'hero-cards', label: '🎴 صور الهيرو' },
             { id: 'events', label: '📅 الفعاليات والبوسترات' },
             { id: 'partners', label: '🤝 شركاء النجاح والرعاة' },
             { id: 'team', label: '👥 القادة والأعضاء' },
@@ -5453,6 +5455,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
         {activeTab === 'college-admin' && <CollegeAdministrationEditor />}
 
         {activeTab === 'faq' && <FaqEditor />}
+        {activeTab === 'hero-cards' && <HeroCardsEditor />}
 
         {activeTab === 'discover' && (
           <div className="space-y-8">

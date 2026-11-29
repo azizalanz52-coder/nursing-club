@@ -83,6 +83,45 @@ export function latestClubEvents(events: ClubEvent[], limit = 3): ClubEvent[] {
   return sortEventsByLatest(events.filter((event) => isCurrentSeasonEvent(event))).slice(0, limit);
 }
 
+const ARAB_MONTH_PATTERN = Object.keys(ARAB_MONTHS).sort((a, b) => b.length - a.length).join('|');
+
+/** تاريخ إقامة الفعالية، وليس وقت حفظ السجل. */
+export function eventOccursAt(event: ClubEvent): number {
+  const text = String(event.date || '').replace(/\s+/g, ' ').trim();
+  if (!text) return 0;
+  const posted = eventPostedAt(event);
+  const postedYear = posted ? new Date(posted).getFullYear() : new Date().getFullYear();
+
+  const ymd = text.match(/(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})/);
+  if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])).getTime();
+
+  const dmy = text.match(/(\d{1,2})\s*[\\/]\s*(\d{1,2})\s*[\\/]\s*(20\d{2})/);
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+
+  const arabic = text.match(new RegExp(`(\\d{1,2})\\s+(${ARAB_MONTH_PATTERN})(?:\\s+(20\\d{2}))?`));
+  if (arabic) {
+    const month = ARAB_MONTHS[arabic[2]];
+    if (month != null) return new Date(arabic[3] ? Number(arabic[3]) : postedYear, month, Number(arabic[1])).getTime();
+  }
+
+  const dayMonth = text.match(/(\d{1,2})\s*[\\/]\s*(\d{1,2})/);
+  if (dayMonth) return new Date(postedYear, Number(dayMonth[2]) - 1, Number(dayMonth[1])).getTime();
+
+  return 0;
+}
+
+/** أقرب الفعاليات لليوم حسب تاريخ إقامتها، لا حسب آخر تعديل للسجل. */
+export function closestClubEvents(events: ClubEvent[], limit = 3, now = Date.now()): ClubEvent[] {
+  const picked = events
+    .filter((event) => isCurrentSeasonEvent(event))
+    .map((event) => ({ event, at: eventOccursAt(event) }))
+    .filter((row) => row.at > 0)
+    .sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now) || b.at - a.at)
+    .slice(0, limit)
+    .map((row) => row.event);
+  return picked.length ? picked : latestClubEvents(events, limit);
+}
+
 export type CampusVenueLine = {
   label: string;
   text: string;

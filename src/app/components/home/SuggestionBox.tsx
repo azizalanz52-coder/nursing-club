@@ -38,7 +38,7 @@ export default function SuggestionBox() {
   };
 
   return (
-    <section data-home-mobile className="relative overflow-hidden border-t border-[#630517]/10 bg-[#FBF8F1] py-24" dir="rtl">
+    <section data-home-mobile className="relative overflow-hidden border-t border-[#630517]/10 bg-[#FBF8F1] py-10 sm:py-16" dir="rtl">
       
       {/* هالأت الإضاءة المتوهجة الخلفية */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[#F5D061]/15 rounded-full blur-[130px] pointer-events-none animate-pulse" />
@@ -47,7 +47,7 @@ export default function SuggestionBox() {
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* صندوق النموذج بتصميم زجاجي متطور وفاخر */}
-        <div data-home-panel className="bg-white/95 backdrop-blur-2xl rounded-[2.55rem] p-8 sm:p-14 border-2 border-[#F5D061]/40 shadow-[0_25px_60px_rgba(0,0,0,0.5)] relative overflow-hidden group">
+        <div data-home-panel className="group relative overflow-hidden rounded-[1.8rem] border-2 border-[#F5D061]/50 bg-white/95 p-5 shadow-[0_16px_40px_rgba(99,5,23,0.12)] backdrop-blur-2xl sm:rounded-[2.55rem] sm:p-12">
           
           {/* إطار ليزري متوهج خفيف */}
           <div className="absolute -inset-1 bg-gradient-to-r from-[#F5D061] via-amber-300 to-[#630517] rounded-[2.6rem] blur-sm opacity-25 group-hover:opacity-50 transition duration-1000 pointer-events-none" />
@@ -56,7 +56,7 @@ export default function SuggestionBox() {
             {/* زخرفة خلفية خفيفة */}
             <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-[#630517]/10 to-transparent rounded-bl-full pointer-events-none" />
 
-            <div className="text-center max-w-xl mx-auto mb-10 space-y-3">
+            <div data-home-reveal className="mx-auto mb-6 max-w-xl space-y-3 text-center sm:mb-8">
               <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#630517]/10 border border-[#630517]/30 text-[#630517] text-xs font-black tracking-widest uppercase shadow-sm">
                 <ClubIcon name="lightbulb" size={14} />
                 <span>صندوق الآراء والمقترحات</span>
@@ -75,7 +75,7 @@ export default function SuggestionBox() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form data-home-reveal data-rcq-clear="suggest" onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
               <div className="space-y-2 text-right">
                 <label className="text-xs font-bold text-slate-700 block">اسمك أو معرفك (اختياري)</label>
                 <input
@@ -83,7 +83,7 @@ export default function SuggestionBox() {
                   placeholder="مثال: ممرض مستقبلي / زائر"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
-                  className="w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#630517] focus:ring-4 focus:ring-[#630517]/10 bg-slate-50 transition-all font-medium"
+                  className="w-full rounded-2xl border-2 border-[#c4b48a] bg-white px-5 py-3.5 text-xs font-medium text-slate-900 shadow-inner transition-all focus:border-[#630517] focus:outline-none focus:ring-4 focus:ring-[#F5D061]/50 sm:text-sm"
                 />
               </div>
 
@@ -95,7 +95,7 @@ export default function SuggestionBox() {
                   placeholder="اكتب فكرتك أو مقترحك هنا بتفصيل..."
                   value={suggestionText}
                   onChange={(e) => setSuggestionText(e.target.value)}
-                  className="w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#630517] focus:ring-4 focus:ring-[#630517]/10 bg-slate-50 transition-all resize-none font-medium"
+                  className="w-full resize-none rounded-2xl border-2 border-[#c4b48a] bg-white px-5 py-3.5 text-xs font-medium text-slate-900 shadow-inner transition-all focus:border-[#630517] focus:outline-none focus:ring-4 focus:ring-[#F5D061]/50 sm:text-sm"
                 />
               </div>
 

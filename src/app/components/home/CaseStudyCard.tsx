@@ -23,8 +23,8 @@ export default function CaseStudyCard() {
   const [open, setOpen] = useState(false);
 
   return (
-    <section data-home-mobile className="w-full bg-[#FBF8F1] px-4 py-14" dir="rtl">
-      <div data-home-panel className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-[2.2rem] border-2 border-[#F5D061] bg-gradient-to-br from-[#4a0714] via-[#630517] to-[#8c1c32] p-6 text-white shadow-2xl sm:p-8">
+    <section data-home-mobile className="w-full bg-[#FBF8F1] px-4 py-8 sm:py-14" dir="rtl">
+      <div data-home-panel data-rcq-clear="games" className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-[1.7rem] border-2 border-[#F5D061] bg-gradient-to-br from-[#4a0714] via-[#630517] to-[#8c1c32] p-5 text-white shadow-[0_18px_40px_rgba(99,5,23,0.28)] sm:rounded-[2.2rem] sm:p-8">
         <div className="pointer-events-none absolute -top-16 -left-10 text-[#F5D061]/15">
           <ClubIcon name="trophy" size={120} />
         </div>
@@ -33,6 +33,7 @@ export default function CaseStudyCard() {
         </div>
         <button
           type="button"
+          data-home-reveal
           onClick={() => setOpen((value) => !value)}
           className="relative z-10 flex w-full items-center justify-between gap-4 text-right"
           aria-expanded={open}
@@ -53,7 +54,7 @@ export default function CaseStudyCard() {
         </button>
         {open ? (
           <div className="relative z-10 mt-6 space-y-3">
-            <Link href="/case-study" className="flex items-center gap-3 rounded-3xl border border-[#F5D061]/40 bg-[#1a0208]/35 p-4 transition hover:bg-[#1a0208]/55">
+            <Link href="/case-study" className="flex items-center gap-3 rounded-3xl border border-[#F5D061]/40 bg-[#1a0208]/35 p-4 shadow-lg transition hover:-translate-y-0.5 hover:border-[#F5D061] hover:bg-[#1a0208]/70 hover:shadow-[0_14px_28px_rgba(0,0,0,0.28)] active:translate-y-0 active:scale-[0.98]">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F5D061] text-[#630517]">
                 <ClubIcon name="stethoscope" size={20} />
               </span>
@@ -67,7 +68,7 @@ export default function CaseStudyCard() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex items-center gap-3 rounded-3xl border border-[#F5D061]/40 bg-[#1a0208]/35 p-4 transition hover:bg-[#1a0208]/55"
+                  className="flex items-center gap-3 rounded-3xl border border-[#F5D061]/40 bg-[#1a0208]/35 p-4 shadow-lg transition hover:-translate-y-0.5 hover:border-[#F5D061] hover:bg-[#1a0208]/70 hover:shadow-[0_14px_28px_rgba(0,0,0,0.28)] active:translate-y-0 active:scale-[0.98]"
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F5D061] text-[#630517]">
                     <ClubIcon name={item.icon} size={20} />
@@ -81,16 +82,16 @@ export default function CaseStudyCard() {
             </div>
           </div>
         ) : (
-          <div className="relative z-10 mt-5 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 px-3 py-1 text-[11px] font-bold text-[#F5D061]">
+          <div data-home-reveal className="relative z-10 mt-5 flex flex-wrap gap-2">
+            <Link href="/case-study" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="stethoscope" size={13} /> دراسة الحالة
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 px-3 py-1 text-[11px] font-bold text-[#F5D061]">
+            </Link>
+            <Link href="/games/word" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="trophy" size={13} /> تحدي الكلمة
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 px-3 py-1 text-[11px] font-bold text-[#F5D061]">
+            </Link>
+            <Link href="/games/quiz" className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D061]/40 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-[#F5D061] transition hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-[#3b020b] active:scale-95">
               <ClubIcon name="zap" size={13} /> دقيقة إسعاف
-            </span>
+            </Link>
           </div>
         )}
       </div>
