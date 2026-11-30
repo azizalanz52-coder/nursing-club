@@ -14,35 +14,42 @@ function orderedReveals(block: Element) {
   return [title, ...items.filter((_, index) => index !== titleIndex)];
 }
 
-function reveal(items: HTMLElement[], trigger: Element, y: number) {
+function reveal(items: HTMLElement[], trigger: Element, y: number, linked: boolean) {
   if (!items.length) return null;
   const [title, ...rest] = items;
   const tween = gsap.timeline({
-    scrollTrigger: {
-      trigger,
-      start: 'top 82%',
-      toggleActions: 'play none none reverse',
-    },
+    scrollTrigger: linked
+      ? {
+          trigger,
+          start: 'top 72%',
+          end: 'top 18%',
+          scrub: 0.35,
+        }
+      : {
+          trigger,
+          start: 'top 82%',
+          toggleActions: 'play none none reverse',
+        },
   });
   tween.from(title, {
     y: y + 4,
     autoAlpha: 0,
-    duration: 0.7,
-    ease: 'power2.out',
+    duration: linked ? 0.45 : 0.7,
+    ease: linked ? 'none' : 'power2.out',
   }, 0);
   if (rest.length) {
     tween.from(rest, {
       y,
       autoAlpha: 0,
-      duration: 0.65,
-      ease: 'power2.out',
-      stagger: 0.16,
-    }, 0.34);
+      duration: linked ? 0.4 : 0.65,
+      ease: linked ? 'none' : 'power2.out',
+      stagger: linked ? 0.26 : 0.16,
+    }, linked ? 0.55 : 0.34);
   }
   items.forEach((item) => {
     if (item.hasAttribute('data-home-card')) item.dataset.revealed = '1';
   });
-  if (trigger.getBoundingClientRect().top < window.innerHeight * 0.82) tween.progress(1);
+  if (!linked && trigger.getBoundingClientRect().top < window.innerHeight * 0.82) tween.progress(1);
   return tween;
 }
 
@@ -69,21 +76,22 @@ export default function HomeScroll() {
     const showIfPassed = () => {
       tweens.forEach((tween) => {
         const trigger = tween.scrollTrigger;
-        if (!trigger || trigger.progress <= 0) return;
+        if (!trigger || trigger.progress <= 0 || trigger.vars.scrub) return;
         tween.progress(1);
       });
     };
 
-    const bindBlock = (block: Element, y: number) => {
-      const tween = reveal(orderedReveals(block), block, y);
+    const bindBlock = (block: Element, y: number, linked: boolean) => {
+      const tween = reveal(orderedReveals(block), block, y, linked);
       if (tween) tweens.push(tween);
     };
 
     const bind = () => {
       clear();
       if (mode === 'off') return;
-      const y = mode === 'desktop' ? 16 : 12;
-      root.querySelectorAll('section, footer').forEach((block) => bindBlock(block, y));
+      const linked = mode === 'mobile';
+      const y = linked ? 20 : 16;
+      root.querySelectorAll('section, footer').forEach((block) => bindBlock(block, y, linked));
       ScrollTrigger.refresh();
       showIfPassed();
     };
@@ -120,7 +128,7 @@ export default function HomeScroll() {
         gsap.set(eventsRoot.querySelectorAll('[data-home-reveal]'), {
           clearProps: 'transform,opacity,visibility',
         });
-        const tween = reveal(orderedReveals(eventsRoot), eventsRoot, mode === 'desktop' ? 16 : 12);
+        const tween = reveal(orderedReveals(eventsRoot), eventsRoot, mode === 'mobile' ? 20 : 16, mode === 'mobile');
         if (tween) tweens.push(tween);
         cards.forEach((card) => {
           card.dataset.revealed = '1';

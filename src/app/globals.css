@@ -57,12 +57,14 @@ html[lang="ar"] :is(header, footer) :is(a, button, span, p) {
 }
 
 @keyframes sponsor-marquee {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-50%, 0, 0); }
+  from { transform: translate3d(calc(-50% + 100vw), 0, 0); }
+  to { transform: translate3d(calc(-100% + 100vw), 0, 0); }
 }
 
 .sponsor-track {
-  animation: sponsor-marquee 28s linear infinite;
+  display: flex;
+  width: max-content;
+  animation: sponsor-marquee 100s linear infinite;
 }
 
 @keyframes discover-shine {
