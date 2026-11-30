@@ -19,6 +19,7 @@ import {
   HERO_CARDS_DOC,
   fallbackHeroCards,
   normalizeHeroCards,
+  resolveStoredHeroCards,
   type HeroCard,
 } from '../lib/heroCards';
 
@@ -217,10 +218,12 @@ export default function Hero() {
     const unsub = onSnapshot(
       doc(db, HERO_CARDS_DOC[0], HERO_CARDS_DOC[1]),
       (snap) => {
-        settingsReady = true;
-        configured = snap.exists();
-        saved = configured ? normalizeHeroCards(snap.data()?.cards) : null;
-        publish();
+        void (async () => {
+          settingsReady = true;
+          configured = snap.exists();
+          saved = configured ? await resolveStoredHeroCards(db, snap.data()?.cards) : null;
+          publish();
+        })();
       },
       () => {
         settingsReady = true;

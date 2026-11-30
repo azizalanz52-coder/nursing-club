@@ -55,7 +55,7 @@ export default function HeroCardsEditor() {
 
   const persist = async (next: HeroCard[], ok: string) => {
     setBusy(true);
-    setMessage('');
+    setMessage('جاري حفظ صور الهيرو...');
     try {
       const clean = normalizeHeroCards(next);
       await saveHeroCards(db, clean);
@@ -65,7 +65,14 @@ export default function HeroCardsEditor() {
       setMessage(ok);
     } catch (err) {
       console.error(err);
-      setMessage('تعذر الحفظ. تأكد إنك داخل بحساب الإدارة.');
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
+      if (code.includes('permission-denied')) {
+        setMessage('تعذر الحفظ. تأكد إنك داخل بحساب الإدارة.');
+      } else if (err instanceof Error && err.message && !/firebase/i.test(err.message)) {
+        setMessage(err.message);
+      } else {
+        setMessage('تعذر الحفظ. أعد المحاولة.');
+      }
     } finally {
       setBusy(false);
       setProgress(0);
