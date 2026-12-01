@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import OpeningSplash from './components/OpeningSplash';
 import ClubNoticeHost from './components/ClubNotice';
+import InstallGamesApp from './components/InstallGamesApp';
 import MonthCelebrationNotice from './components/MonthCelebrationNotice';
 import SpecialCertGreetingHost from './components/SpecialCertGreeting';
 import { warmPublicCloud } from './lib/cloudCache';
@@ -41,6 +42,7 @@ export default function AppShell({
       <Navbar />
       <SpecialCertGreetingHost />
       {children}
+      <InstallGamesApp />
       {showSplash ? <OpeningSplash /> : null}
       <MonthCelebrationNotice />
       <ClubNoticeHost />
