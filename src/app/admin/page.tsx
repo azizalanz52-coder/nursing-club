@@ -12,7 +12,7 @@ import { formatScientificDate, groupTextsByArchiveTitle, scientificArchiveTitle,
 import { DISCOVER_GALLERY_FOLDER, DISCOVER_GALLERY_MAX_PHOTOS, filterFilesWithinLimit, filterMediaFilesWithinLimit, isOverUploadLimit, isPlaceholderCertMedia, mediaUploadLimitMessage, requireAuthUser, uploadClubFile, uploadClubFiles, uploadLimitMessage, uploadMediaFiles, uploadingLabel } from '../lib/uploadFile';
 import { countEventGalleryPhotos, subscribeDiscoverGalleryFiles, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import { findExistingIssuedCertificate, upsertIssuedCertificate } from '../lib/issueCertificate';
-import { pushIssuedCertificate, pushMissNote } from '../lib/clubPush';
+import { pushIssuedCertificate, pushMissNote, pushNecessaryEvent } from '../lib/clubPush';
 import { queueSpecialCertGreeting, SPECIAL_CERT_CATEGORY } from '../lib/specialCertificates';
 import { DEFAULT_WELCOME_BANNER, WELCOME_BANNER_ID } from '../lib/welcomeBanner';
 import { BANNER_CONTROL_DOC, CLUB_AWARD_POSTER_BANNER, CLUB_AWARD_POSTER_ID, readBannerControl } from '../lib/clubAwardCelebration';
@@ -1519,6 +1519,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState<string>('');
+  const [announceEvent, setAnnounceEvent] = useState(false);
   const [newDate, setNewDate] = useState<string>('');
   const [newLocation, setNewLocation] = useState<string>('');
   const [newStatus, setNewStatus] = useState<'upcoming' | 'past'>('upcoming');
@@ -2592,13 +2593,17 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
         : [eventObj, ...events];
       setEvents(nextEvents);
       writeCloudCollection('site_events', nextEvents);
+      const pushNote = announceEvent
+        ? pushMissNote(await pushNecessaryEvent(eventObj.title, [eventObj.date, eventObj.location].filter((part) => String(part || '').trim()).join(' — ')), true)
+        : '';
       if (editingEventId) {
-        setModalMessage('تم تعديل الفعالية بنجاح! 📅');
+        setModalMessage(`تم تعديل الفعالية بنجاح! 📅${pushNote}`);
         setModalType('success');
       } else {
-        setModalMessage('تم نشر الفعالية بنجاح سحابياً! 📅');
+        setModalMessage(`تم نشر الفعالية بنجاح سحابياً! 📅${pushNote}`);
         setModalType('success');
       }
+      setAnnounceEvent(false);
       setEditingEventId(null);
       setNewTitle('');
       setNewDate('');
@@ -2608,6 +2613,15 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const announceExistingEvent = (ev: EventItem) => {
+    const detail = [ev.date, ev.location].filter((part) => String(part || '').trim()).join(' — ');
+    triggerConfirmModal(`إرسال إشعار عن «${ev.title}» لمن فعّل التنبيهات؟`, async () => {
+      const note = pushMissNote(await pushNecessaryEvent(ev.title, detail), true);
+      setModalMessage(`تم إرسال إعلان «${ev.title}».${note}`);
+      setModalType('success');
+    });
   };
 
   const handleEditEventClick = (ev: EventItem) => {
@@ -5697,6 +5711,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                       setNewLocation('');
                       setNewPoster('/header-banner.png');
                       setNewDesc('');
+                      setAnnounceEvent(false);
                     }}
                     className="text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-xl hover:bg-red-100"
                   >
@@ -5777,6 +5792,16 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                   />
                 </div>
 
+                <label className="sm:col-span-2 flex items-start gap-2 text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={announceEvent}
+                    onChange={(e) => setAnnounceEvent(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  أرسل إشعار الفعالية لمن فعّل التنبيهات
+                </label>
+
                 <div className="sm:col-span-2">
                   <button
                     type="submit"
@@ -5811,6 +5836,13 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                           </span>
                         </td>
                         <td className="py-4 text-left pl-2 flex gap-2 justify-end">
+                          <button
+                            type="button"
+                            onClick={() => void announceExistingEvent(ev)}
+                            className="px-3 py-1.5 rounded-lg bg-[#630517] text-[#F5D061] font-bold cursor-pointer"
+                          >
+                            إعلان الفعالية
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleEditEventClick(ev)}

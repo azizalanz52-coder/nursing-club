@@ -157,7 +157,7 @@ export default function InstallGamesApp() {
             {pushLabel}
           </button>
           <p className="mt-1 text-center text-[10px] font-medium text-[#FFF6D6]/75">
-            للشهادة، وتذكير التحدي، والإنذار
+            للشهادات، وتذكير التحديات، والإنذار، والفعاليات
           </p>
 
           {showIphone ? (

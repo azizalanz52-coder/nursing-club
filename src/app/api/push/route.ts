@@ -40,16 +40,17 @@ export async function POST(request: Request) {
   if (!idToken || !API_KEY) return NextResponse.json({ ok: false }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
+  const everyone = body.audience === 'all';
   const phone = canonicalPhone(String(body.phone || ''));
   const title = String(body.title || '').trim();
   const text = String(body.body || '').trim();
   const href = String(body.href || '/').trim() || '/';
-  if (!phone || !title) return NextResponse.json({ ok: false }, { status: 400 });
+  if ((!everyone && !phone) || !title) return NextResponse.json({ ok: false }, { status: 400 });
 
   const sender = await callerPhone(idToken);
   if (!await canSend(idToken, sender)) return NextResponse.json({ ok: false }, { status: 403 });
 
-  const devices = (await loadPushDevices()).filter((device) => canonicalPhone(device.phone) === phone);
+  const devices = (await loadPushDevices()).filter((device) => everyone || canonicalPhone(device.phone) === phone);
   const result = await sendWebPush(devices, { title, body: text, href });
   return NextResponse.json({ ok: true, sent: result.sent, reason: result.reason });
 }

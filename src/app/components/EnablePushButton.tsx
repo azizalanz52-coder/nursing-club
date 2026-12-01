@@ -33,7 +33,7 @@ export default function EnablePushButton() {
         <ClubIcon name="bell" size={16} />
         {label}
       </button>
-      <p className="mt-2 text-xs font-medium text-[#630517]/75">للشهادة، وتذكير التحدي، والإنذار.</p>
+      <p className="mt-2 text-xs font-medium text-[#630517]/75">للشهادات، وتذكير التحديات، والإنذار، والفعاليات.</p>
     </div>
   );
 }

@@ -142,17 +142,30 @@ export function pushIssuedCertificate(phone: string, title: string) {
   });
 }
 
-export function pushMissNote(result: PushSendResult) {
-  if (result.sent > 0) return ' والإشعار انرسل.';
-  if (result.reason === 'no-devices') return ' الإشعار ما انرسل لأن الجهاز مو مسجّل.';
+export function pushMissNote(result: PushSendResult, everyone = false) {
+  if (result.sent > 0) return everyone ? ` ووصل الإشعار إلى ${result.sent} جهاز.` : ' والإشعار انرسل.';
+  if (result.reason === 'no-devices') {
+    return everyone ? ' ما فيه أجهزة مفعّلة للتنبيهات.' : ' الإشعار ما انرسل لأن الجهاز مو مسجّل.';
+  }
   if (result.reason === 'no-key') return ' الإشعار ما انرسل لأن مفاتيح الإرسال مو على السيرفر.';
   if (result.reason === 'no-auth') return ' الإشعار ما انرسل لأن جلسة الدخول انقطعت.';
   return ' الإشعار ما انرسل.';
 }
 
-export async function pushClubNotice(phone: string, note: ClubPushNote): Promise<PushSendResult> {
+export function pushNecessaryEvent(title: string, detail: string) {
+  const name = title.trim();
+  if (!name) return Promise.resolve({ sent: 0, reason: 'skipped' });
+  const place = detail.trim();
+  return pushClubNotice('', {
+    title: 'إعلان فعالية',
+    body: place ? `${name}. ${place}` : name,
+    href: '/events',
+  }, true);
+}
+
+export async function pushClubNotice(phone: string, note: ClubPushNote, everyone = false): Promise<PushSendResult> {
   const key = canonicalPhone(phone) || String(phone || '').trim();
-  if (!key || !note.title) return { sent: 0, reason: 'skipped' };
+  if ((!everyone && !key) || !note.title) return { sent: 0, reason: 'skipped' };
   try {
     await auth.authStateReady();
   } catch {
@@ -168,7 +181,8 @@ export async function pushClubNotice(phone: string, note: ClubPushNote): Promise
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        phone: key,
+        phone: everyone ? '' : key,
+        audience: everyone ? 'all' : 'one',
         title: note.title,
         body: note.body,
         href: note.href || '/',
