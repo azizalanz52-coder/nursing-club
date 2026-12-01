@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { MoreVertical, Share } from 'lucide-react';
 import { ClubIcon } from './icons';
+import { db } from '../lib/firebase';
+import { enableClubPush } from '../lib/clubPush';
 
 const SNOOZE_KEY = 'nurs_games_install_later';
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -44,6 +46,7 @@ export default function InstallGamesApp() {
   const [ios, setIos] = useState(false);
   const [android, setAndroid] = useState(false);
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [pushLabel, setPushLabel] = useState('تفعيل التنبيهات');
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -82,6 +85,17 @@ export default function InstallGamesApp() {
   const snooze = () => {
     localStorage.setItem(SNOOZE_KEY, String(Date.now()));
     setVisible(false);
+  };
+
+  const enablePush = async () => {
+    const phone = localStorage.getItem('userPhone') || localStorage.getItem('phone') || '';
+    if (!phone) {
+      setPushLabel('سجّل دخولك أولاً');
+      return;
+    }
+    setPushLabel('جاري التفعيل...');
+    const ok = await enableClubPush(db, phone).catch(() => false);
+    setPushLabel(ok ? 'التنبيهات مفعّلة' : 'ما تم التفعيل');
   };
 
   const install = async () => {
@@ -125,6 +139,16 @@ export default function InstallGamesApp() {
           </div>
           <p className="mt-2 text-right text-xs font-medium leading-6 text-[#FFF6D6]">
             ثبّت موقع النادي على الشاشة الرئيسية وافتحه كتطبيق، بدون شريط المتصفح.
+          </p>
+          <button
+            type="button"
+            onClick={() => void enablePush()}
+            className="mt-2 w-full rounded-xl bg-[#F5D061] py-2 text-xs font-black text-[#630517]"
+          >
+            {pushLabel}
+          </button>
+          <p className="mt-1 text-center text-[10px] font-medium text-[#FFF6D6]/75">
+            للشهادة، وتذكير التحدي، والإنذار
           </p>
 
           {showIphone ? (

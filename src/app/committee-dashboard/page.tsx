@@ -29,6 +29,7 @@ import { cloneUploadFile, filterMediaFilesWithinLimit, isOverUploadLimit, mediaU
 import { loginWithPhonePassword } from '../lib/sessionAuth';
 import { certificateIssuerName, issuerMatchesMember } from '../lib/hrCertificateBatches';
 import { findExistingIssuedCertificate, upsertIssuedCertificate } from '../lib/issueCertificate';
+import { pushIssuedCertificate } from '../lib/clubPush';
 import { existingArchiveTitles, scientificArchiveTitle } from '../lib/scientificTexts';
 import ScientificTextsShelf from '../components/ScientificTextsShelf';
 import DesignWorksBoard from '../components/DesignWorksBoard';
@@ -593,6 +594,7 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
               ? `🎓 تم إصدار شهادة جديدة لك بعنوان: (${title}). يمكنك الاستعلام عنها وتحميلها الآن.`
               : `🎓 تم تحديث ملف شهادتك بعنوان: (${title}). يمكنك الاستعلام عنها وتحميلها الآن.`
           });
+          if (saved.created) pushIssuedCertificate(phone, title);
         } catch (er) { console.error(er); }
       }
 

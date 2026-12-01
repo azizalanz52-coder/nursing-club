@@ -12,6 +12,7 @@ import { formatScientificDate, groupTextsByArchiveTitle, scientificArchiveTitle,
 import { DISCOVER_GALLERY_FOLDER, DISCOVER_GALLERY_MAX_PHOTOS, filterFilesWithinLimit, filterMediaFilesWithinLimit, isOverUploadLimit, isPlaceholderCertMedia, mediaUploadLimitMessage, requireAuthUser, uploadClubFile, uploadClubFiles, uploadLimitMessage, uploadMediaFiles, uploadingLabel } from '../lib/uploadFile';
 import { countEventGalleryPhotos, subscribeDiscoverGalleryFiles, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import { findExistingIssuedCertificate, upsertIssuedCertificate } from '../lib/issueCertificate';
+import { pushIssuedCertificate } from '../lib/clubPush';
 import { queueSpecialCertGreeting, SPECIAL_CERT_CATEGORY } from '../lib/specialCertificates';
 import { DEFAULT_WELCOME_BANNER, WELCOME_BANNER_ID } from '../lib/welcomeBanner';
 import { BANNER_CONTROL_DOC, CLUB_AWARD_POSTER_BANNER, CLUB_AWARD_POSTER_ID, readBannerControl } from '../lib/clubAwardCelebration';
@@ -902,6 +903,7 @@ export default function AdminDashboard() {
         record,
         fileUrl: newFile,
       });
+      if (phone && saved.created) pushIssuedCertificate(phone, title);
 
       if (phone && universityId) {
         try {
@@ -979,6 +981,7 @@ export default function AdminDashboard() {
         },
         fileUrl: specialFile,
       });
+      if (savedPhone && saved.created) pushIssuedCertificate(savedPhone, title);
       if (savedPhone && universityId) {
         try {
           await linkCertificatesToIdentity(db, savedPhone, universityId);

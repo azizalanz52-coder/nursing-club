@@ -2,6 +2,7 @@ import { Firestore, addDoc, collection, deleteDoc, doc, setDoc } from 'firebase/
 import { canonicalPhone } from './certificatesLookup';
 import { invalidateCloudCollection, loadCloudCollection } from './cloudCache';
 import { notifyExistingUser } from './userAccounts';
+import { pushClubNotice } from './clubPush';
 import { committeeIdFromName, sameMemberName } from './memberAcceptance';
 
 export const INACTIVE_MEMBER_REPORTS_COL = 'inactive_member_reports';
@@ -74,6 +75,12 @@ export async function sendIndividualMemberWarning(
     kind: 'member-warning',
     createdAt: Date.now(),
   };
+
+  pushClubNotice(memberPhone, {
+    title: 'تم رفع إنذار عليك',
+    body: reason,
+    href: '/member',
+  });
 
   const warningRef = await addDoc(collection(db, MEMBER_WARNINGS_COL), warning);
   invalidateCloudCollection(MEMBER_WARNINGS_COL);

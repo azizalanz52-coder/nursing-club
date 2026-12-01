@@ -2,6 +2,7 @@ import { Firestore, collection, doc, getDoc, getDocs, increment, limit, query, r
 import { ADMIN_PHONE } from './authIdentity';
 import { canonicalPhone } from './certificatesLookup';
 import { auth } from './firebase';
+import { markCasePushDay } from './clubPush';
 
 export type ScoreAdjustment = {
   delta: number;
@@ -278,6 +279,7 @@ export async function submitCaseStudyLocked(
     } catch (err) {
       console.error(err);
     }
+    void markCasePushDay(db, key, day).catch(() => undefined);
   }
 
   return result;

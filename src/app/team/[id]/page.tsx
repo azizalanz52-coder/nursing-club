@@ -21,6 +21,7 @@ import MediaWorkflowNotice from '../../components/MediaWorkflowNotice';
 import PageLoading from '../../components/PageLoading';
 import { cloneUploadFile, omitHeavyCertMedia, requireAuthUser, uploadClubFile, uploadingLabel } from '../../lib/uploadFile';
 import { findExistingIssuedCertificate, upsertIssuedCertificate } from '../../lib/issueCertificate';
+import { pushIssuedCertificate } from '../../lib/clubPush';
 import { canonicalPhone, normalizeUniversityId } from '../../lib/certificatesLookup';
 import { linkCertificatesToIdentity, resolveLinkedIdentity } from '../../lib/memberIdentity';
 import { canAccessCommittee, findMemberContext, isAcceptedStatus, sameMemberName, sameMemberPhone } from '../../lib/memberAcceptance';
@@ -800,6 +801,7 @@ export default function CommitteeDetailPage() {
               ? `🎓 تم إصدار شهادة جديدة لك بعنوان: (${title}). يمكنك الاستعلام عنها وتحميلها الآن.`
               : `🎓 تم تحديث ملف شهادتك بعنوان: (${title}). يمكنك الاستعلام عنها وتحميلها الآن.`
           });
+          if (saved.created) pushIssuedCertificate(phone, title);
         } catch (er) { console.error(er); }
       }
 
