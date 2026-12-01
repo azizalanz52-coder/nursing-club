@@ -3,19 +3,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { db } from './../lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
-import { canonicalPhone, phoneVariants } from '../lib/certificatesLookup';
+import { canonicalPhone } from '../lib/certificatesLookup';
 import {
   CASE_STUDY_DISTINGUISHED_COUNT,
   CASE_STUDY_SOLVE_MS,
-  aggregateCaseLeaderboard,
   caseAttemptSubmitDeadline,
   caseSolveTimerKey,
   ensureCaseSolveAttempt,
   formatRiyadhCountdown,
   formatSolveClock,
   invalidateCaseSubmissionsCache,
-  loadCaseSubmissions,
+  ensurePublishedCaseBoard,
   loadCaseSubmissionsForPhone,
   loadTodayCaseSubmission,
   firstPlaceBonusAmount,
@@ -986,30 +984,23 @@ export default function CaseStudyPage() {
 
   const fetchLeaderboard = async () => {
     try {
-      const submissions = await loadCaseSubmissions(db);
-      const rows = aggregateCaseLeaderboard(submissions);
-
-      const myPhone = canonicalPhone(localStorage.getItem('userPhone') || localStorage.getItem('phone') || '');
-      // أسماء أول 8 فقط — توفير قراءات users
-      const toResolve = rows.filter((row, idx) => idx < 8 || (myPhone && row.phone === myPhone));
-      await Promise.all(toResolve.map(async (row) => {
-        if (!row.phone) return;
-        for (const id of phoneVariants(row.phone).slice(0, 2)) {
-          try {
-            const userSnap = await getDoc(doc(db, 'users', id));
-            const fullName = String(userSnap.data()?.fullName || '').trim();
-            if (fullName) {
-              row.studentName = fullName;
-              return;
-            }
-          } catch {
-            // keep submission name
-          }
-        }
+      const board = await ensurePublishedCaseBoard(db);
+      if (!board) {
+        setLeaderboard([]);
+        setWeeklyBoard((current) => ({ ...current, rows: [], live: false }));
+        return;
+      }
+      const names = new Map(board.totals.map((row) => [row.phone || `name:${row.studentName}`, row.studentName]));
+      const days = board.days.map((row) => ({
+        ...row,
+        studentName: String(row.studentName || names.get(String(row.phone || '')) || 'مشارك'),
       }));
-
-      const names = new Map(rows.map((row) => [row.phone || `name:${row.studentName}`, row.studentName]));
-      const weekly = aggregateWeeklyBoard(submissions);
+      const rows = [...board.totals].sort((a, b) => (
+        b.totalScore - a.totalScore
+        || a.latestTs - b.latestTs
+        || a.studentName.localeCompare(b.studentName, 'ar')
+      ));
+      const weekly = aggregateWeeklyBoard(days);
       setWeeklyBoard({
         weekLabel: weekly.weekLabel,
         locked: weekly.locked,
@@ -1019,7 +1010,7 @@ export default function CaseStudyPage() {
           studentName: names.get(row.phone || row.key) || row.studentName,
         })),
       });
-      setLeaderboard(decorateOverallBoard(rows, submissions));
+      setLeaderboard(decorateOverallBoard(rows, days));
     } catch (err) {
       console.error(err);
     }

@@ -10,7 +10,7 @@ import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { emailToPhone, isAdminPhone, isDistinguishedRole, isPrivilegedRole } from '../lib/authIdentity';
 import { logoutSession } from '../lib/sessionAuth';
 import { committeeNameFromId, findListedLeadership, findMemberContext, isCommitteeLeaderRole, resolveMemberAcceptance, resolvePortalCommitteeId } from '../lib/memberAcceptance';
-import { DISTINGUISHED_PROMOTION_NOTICE, syncCaseStudyDistinguished } from '../lib/distinguishedMembers';
+import { DISTINGUISHED_PROMOTION_NOTICE } from '../lib/distinguishedMembers';
 import { clubNotice } from '../lib/clubNotice';
 import { ClubIcon } from './icons';
 
@@ -193,13 +193,6 @@ export default function Navbar() {
   const isAdmin = adminAuth || isPrivilegedRole(userRole);
   const isDistinguished = isDistinguishedRole(userRole);
   const isCommitteeLeader = listedAsLeader || isCommitteeLeaderRole(userRole) || userRole === 'General Supervisor';
-
-  useEffect(() => {
-    if (!userPhone) return;
-    if (sessionStorage.getItem('nurs_distinguished_sync') === '1') return;
-    sessionStorage.setItem('nurs_distinguished_sync', '1');
-    void syncCaseStudyDistinguished(db).catch((err) => console.error(err));
-  }, [userPhone]);
 
   useEffect(() => {
     if (!isDistinguished || !userPhone) return;

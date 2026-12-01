@@ -58,8 +58,49 @@ function mediaDocId(id: string) {
   return `${HERO_MEDIA_PREFIX}${safe || 'card'}`;
 }
 
+const HERO_RESOLVE_CACHE = 'nurs_hero_resolved_v1';
+let memoryHero: { key: string; cards: HeroCard[] } | null = null;
+
+function heroIndexKey(raw: unknown) {
+  if (!Array.isArray(raw)) return '';
+  return raw.map((item) => {
+    if (!item || typeof item !== 'object') return '';
+    const record = item as { id?: string; title?: string; src?: string; media?: string };
+    return [record.id, record.title, record.media, String(record.src || '').slice(0, 80)].join(':');
+  }).join('|');
+}
+
+function readHeroCache(key: string): HeroCard[] | null {
+  if (memoryHero?.key === key) return memoryHero.cards;
+  if (!key || typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(HERO_RESOLVE_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { key?: string; cards?: HeroCard[] };
+    if (parsed.key !== key || !Array.isArray(parsed.cards) || !parsed.cards.length) return null;
+    const cards = normalizeHeroCards(parsed.cards);
+    memoryHero = { key, cards };
+    return cards;
+  } catch {
+    return null;
+  }
+}
+
+function writeHeroCache(key: string, cards: HeroCard[]) {
+  memoryHero = { key, cards };
+  if (!key || typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(HERO_RESOLVE_CACHE, JSON.stringify({ key, cards }));
+  } catch {
+    /* image payload can exceed the session limit */
+  }
+}
+
 export async function resolveStoredHeroCards(db: Firestore, raw: unknown): Promise<HeroCard[]> {
   if (!Array.isArray(raw)) return [];
+  const key = heroIndexKey(raw);
+  const cached = readHeroCache(key);
+  if (cached) return cached;
   const cards: HeroCard[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
@@ -78,7 +119,9 @@ export async function resolveStoredHeroCards(db: Firestore, raw: unknown): Promi
       title,
     });
   }
-  return normalizeHeroCards(cards);
+  const resolved = normalizeHeroCards(cards);
+  writeHeroCache(key, resolved);
+  return resolved;
 }
 
 export async function loadHeroCardsDoc(db: Firestore): Promise<HeroCard[] | null> {

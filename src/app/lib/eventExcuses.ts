@@ -4,7 +4,6 @@ import {
   COMMITTEE_NAMES,
   committeeIdFromName,
   committeeNameFromId,
-  isCommitteeLeaderRole,
   sameMemberName,
 } from './memberAcceptance';
 import { notifyExistingUser } from './userAccounts';
@@ -77,15 +76,6 @@ async function phonesForLeaderNames(db: Firestore, names: string[]) {
     console.error(err);
   }
 
-  try {
-    const users = await loadCloudCollection(db, 'users').catch(() => [] as Array<Record<string, unknown>>);
-    for (const row of users) {
-      remember(String(row.id || row.phone || ''), String(row.fullName || ''));
-    }
-  } catch (err) {
-    console.error(err);
-  }
-
   return [...phones];
 }
 
@@ -114,35 +104,6 @@ async function collectExcuseRecipientPhones(db: Firestore, input: EventExcuseInp
 
   for (const phone of await phonesForLeaderNames(db, [...leaderNames])) {
     phones.add(phone);
-  }
-
-  // إن كان للعضو صلاحية سرد المستخدمين (قائد/جودة)، أبلغ قادة اللجنة والجودة مباشرة
-  try {
-    const users = await getDocs(collection(db, 'users'));
-    const keyword = committeeKeyword(committee);
-    users.forEach((item) => {
-      const data = item.data() || {};
-      const assigned = String(data.assignedCommittee || data.committee || '');
-      const role = String(data.role || '');
-      const fullName = String(data.fullName || '');
-      const isListedLeader =
-        sameMemberName(fullName, input.maleLeader) || sameMemberName(fullName, input.femaleLeader);
-      const isOwnCommitteeLeader =
-        (Boolean(keyword) && assigned.includes(keyword) && isCommitteeLeaderRole(role)) || isListedLeader;
-      const isQuality =
-        assigned.includes('جودة') || assigned.includes('تطوير') || role.includes('جودة') || role.includes('تطوير');
-      const isTop =
-        role === 'System Admin'
-        || role.includes('رئيس النادي')
-        || role.includes('نائبة الرئيس')
-        || role.includes('General Supervisor');
-      if (isOwnCommitteeLeader || isQuality || isTop) {
-        const phone = canonicalPhone(item.id) || canonicalPhone(String(data.phone || ''));
-        if (phone) phones.add(phone);
-      }
-    });
-  } catch {
-    // العضو العادي لا يملك list على users — نكتفي بأسماء القادة من اللجان/الطلبات
   }
 
   return [...phones].filter(Boolean);

@@ -206,9 +206,9 @@ export async function findUserDoc(db: Firestore, phone: string) {
   const variants = phoneVariants(phone);
   const canonical = canonicalPhone(phone) || String(phone || '').trim();
   const ordered = Array.from(new Set([canonical, ...variants].filter(Boolean)));
-  const snaps = await Promise.all(ordered.map((id) => getDoc(doc(db, 'users', id))));
   let fallback: { id: string; data: Record<string, unknown> } | null = null;
-  for (const snap of snaps) {
+  for (const id of ordered) {
+    const snap = await getDoc(doc(db, 'users', id));
     if (!snap.exists()) continue;
     const data = snap.data();
     const hasProfile = Boolean(data.assignedCommittee || data.committee || data.role || data.fullName);

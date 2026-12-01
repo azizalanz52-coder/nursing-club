@@ -2,8 +2,8 @@
 
 import React, { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import { loadCloudCollection } from '../lib/cloudCache';
 import { canonicalPhone } from '../lib/certificatesLookup';
 import { sortEventsByLatest, type ClubEvent } from '../lib/clubEvents';
 import {
@@ -16,12 +16,13 @@ import {
 } from '../lib/uploadFile';
 import {
   countEventGalleryPhotos,
+  DISCOVER_GALLERY_FILES_COL,
   filesForEvent,
   galleryStatusLabel,
   isDiscoverGalleryVideo,
   isGalleryFileCleared,
+  mapDiscoverGalleryFile,
   saveDiscoverGalleryFile,
-  subscribeDiscoverGalleryFiles,
   type DiscoverGalleryFile,
 } from '../lib/discoverGallery';
 import GalleryPhoto from './GalleryPhoto';
@@ -57,43 +58,47 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    return onSnapshot(collection(db, 'site_events'), (snap) => {
-      const rows = snap.docs.map((row) => {
-        const data = row.data() as Partial<ClubEvent>;
-        return {
-          id: row.id,
-          title: String(data.title || '').trim(),
-          date: String(data.date || ''),
-          location: String(data.location || ''),
-          status: String(data.status || ''),
-          poster: String(data.poster || ''),
-          description: String(data.description || ''),
-          createdAt: Number(data.createdAt) || 0,
-        };
-      }).filter((event) => event.title);
-      const sorted = sortEventsByLatest(rows);
+    let cancelled = false;
+    void loadCloudCollection<ClubEvent>(db, 'site_events', {
+      mapDoc: (id, data) => ({
+        id,
+        title: String(data.title || '').trim(),
+        date: String(data.date || ''),
+        location: String(data.location || ''),
+        status: String(data.status || ''),
+        poster: String(data.poster || ''),
+        description: String(data.description || ''),
+        createdAt: Number(data.createdAt) || 0,
+      }),
+    }).then((rows) => {
+      if (cancelled) return;
+      const sorted = sortEventsByLatest(rows.filter((event) => event.title));
       setEvents(sorted);
       setSelectedEventId((current) => current || sorted[0]?.id || '');
-    }, (err) => {
-      console.error(err);
-    });
+    }).catch((err) => console.error(err));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const onFilesRef = useRef(onFiles);
   onFilesRef.current = onFiles;
 
   useEffect(() => {
-    let unsubFiles = () => {};
-    const unsubAuth = onAuthStateChanged(auth, () => {
-      unsubFiles();
-      unsubFiles = subscribeDiscoverGalleryFiles(db, (rows) => {
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      if (!user || cancelled) return;
+      void loadCloudCollection<DiscoverGalleryFile>(db, DISCOVER_GALLERY_FILES_COL, {
+        mapDoc: (id, data) => mapDiscoverGalleryFile(id, data),
+      }).then((rows) => {
+        if (cancelled) return;
         setFiles(rows);
         onFilesRef.current?.(rows);
-      });
+      }).catch((err) => console.error(err));
     });
     return () => {
+      cancelled = true;
       unsubAuth();
-      unsubFiles();
     };
   }, []);
 

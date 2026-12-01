@@ -1,4 +1,4 @@
-import { Firestore, collection, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { Firestore, collection, deleteField, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { canonicalPhone, phoneVariants } from './certificatesLookup';
 
 function isLeadershipAccount(phone: string, role?: string) {
@@ -41,12 +41,17 @@ export async function notifyExistingUser(
   return true;
 }
 
+const LEADERSHIP_ROLE_LOOKUPS = ['System Admin', 'General Supervisor', 'رئيس النادي', 'رئيسة النادي', 'نائبة الرئيس', 'نائب الرئيس'];
+
 export async function notifyLeadership(db: Firestore, message: string) {
+  const notified = new Set<string>(['0553731265']);
   await notifyExistingUser(db, '0553731265', { latestNotification: message });
   try {
-    const snap = await getDocs(collection(db, 'users'));
-    for (const item of snap.docs) {
-      if (isLeadershipAccount(item.id, item.data()?.role)) {
+    for (const role of LEADERSHIP_ROLE_LOOKUPS) {
+      const snap = await getDocs(query(collection(db, 'users'), where('role', '==', role), limit(5)));
+      for (const item of snap.docs) {
+        if (notified.has(item.id) || !isLeadershipAccount(item.id, item.data()?.role)) continue;
+        notified.add(item.id);
         await notifyExistingUser(db, item.id, { latestNotification: message });
       }
     }

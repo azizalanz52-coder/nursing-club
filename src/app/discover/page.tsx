@@ -3,11 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { db } from '../lib/firebase';
-import { collection, onSnapshot } from 'firebase/firestore';
 import { loadCloudCollection, peekCloudCollection } from '../lib/cloudCache';
 import { CLUB_GOALS, CLUB_MISSION, CLUB_VISION } from '../lib/clubIdentity';
 import { ClubIcon } from '../components/icons';
-import { eventGalleryUrls, subscribeDiscoverGalleryFiles, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
+import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
 
 const DEFAULT_PASSION_SLIDES = [
@@ -191,23 +190,39 @@ export default function DiscoverPage() {
     };
   }, []);
 
-  useEffect(() => subscribeDiscoverGalleryFiles(db, setGalleryFiles), []);
+  useEffect(() => {
+    let cancelled = false;
+    void loadCloudCollection<DiscoverGalleryFile>(db, DISCOVER_GALLERY_FILES_COL, {
+      mapDoc: (id, data) => mapDiscoverGalleryFile(id, data),
+    }).then((rows) => {
+      if (!cancelled) setGalleryFiles([...rows].sort((a, b) => b.createdAt - a.createdAt));
+    }).catch((err) => console.error(err));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  useEffect(() => onSnapshot(collection(db, 'site_events'), (snap) => {
-    setClubEvents(snap.docs.map((row) => {
-      const data = row.data() as { title?: string; description?: string; date?: string; poster?: string };
-      return {
-        id: row.id,
-        title: String(data.title || '').trim(),
-        description: String(data.description || ''),
-        date: String(data.date || ''),
-        poster: String(data.poster || ''),
-      };
-    }).filter((event) => event.title));
-  }, (err) => {
-    console.error(err);
-    setClubEvents([]);
-  }), []);
+  useEffect(() => {
+    let cancelled = false;
+    void loadCloudCollection<{ id: string; title?: string; description?: string; date?: string; poster?: string }>(db, 'site_events')
+      .then((rows) => {
+        if (cancelled) return;
+        setClubEvents(rows.map((row) => ({
+          id: row.id,
+          title: String(row.title || '').trim(),
+          description: String(row.description || ''),
+          date: String(row.date || ''),
+          poster: String(row.poster || ''),
+        })).filter((event) => event.title));
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) setClubEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeSlide = passionSlides[currentSlide] || passionSlides[0];
 

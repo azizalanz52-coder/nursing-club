@@ -1,6 +1,7 @@
-import { Firestore, collection, doc, getDoc, getDocs, increment, limit, query, runTransaction, updateDoc, where } from 'firebase/firestore';
+import { Firestore, collection, doc, getDoc, getDocs, increment, limit, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 import { ADMIN_PHONE } from './authIdentity';
 import { canonicalPhone } from './certificatesLookup';
+import { auth } from './firebase';
 
 export type ScoreAdjustment = {
   delta: number;
@@ -271,6 +272,14 @@ export async function submitCaseStudyLocked(
     return { already: false as const, submissionId: attemptId, score: row.score, startedAt: attempt.startedAt, row };
   });
 
+  if (!result.already && result.row) {
+    try {
+      await patchPublishedCaseBoard(db, result.row);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   return result;
 }
 
@@ -288,7 +297,7 @@ export async function sealExpiredCaseAttempt(
   const attemptRef = doc(db, CASE_STUDY_ATTEMPTS_COL, attemptId);
   const submissionRef = doc(db, CASE_STUDY_SUBMISSIONS_COL, attemptId);
 
-  return runTransaction(db, async (tx) => {
+  const result = await runTransaction(db, async (tx) => {
     const attemptSnap = await tx.get(attemptRef);
     const submissionSnap = await tx.get(submissionRef);
     if (!attemptSnap.exists()) {
@@ -360,8 +369,18 @@ export async function sealExpiredCaseAttempt(
       already: false as const,
       score: 0,
       submissionId: attemptId,
+      row,
     };
   });
+
+  if (result.sealed && !result.already && 'row' in result && result.row) {
+    try {
+      await patchPublishedCaseBoard(db, result.row);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  return result;
 }
 
 export function formatSolveClock(leftMs: number) {
@@ -685,7 +704,9 @@ export async function loadCaseSubmissions(db: Firestore, options?: { force?: boo
     .map((row) => ({ id: row.id, ...row.data() } as Record<string, any>))
     .sort((a, b) => submissionMs(b) - submissionMs(a));
   submissionsCache = { at: Date.now(), rows };
-  return withAdminCaseDayCredits(rows);
+  const credited = withAdminCaseDayCredits(rows);
+  void publishCaseLeaderboard(db, credited).catch((err) => console.error(err));
+  return credited;
 }
 
 /** قراءة تسليم اليوم بجوال واحد — قراءة واحدة بدل مسح كل السجل */
@@ -704,16 +725,6 @@ export async function loadTodayCaseSubmission(db: Firestore, phone: string, now 
       const row = { id: direct.id, ...direct.data() } as Record<string, any>;
       if (rawSolvePoints(row) >= (credited?.solveScore || 0)) return row;
     }
-
-    const snap = await getDocs(
-      query(collection(db, CASE_STUDY_SUBMISSIONS_COL), where('phone', '==', key), limit(12))
-    );
-    const rows = snap.docs
-      .map((row) => ({ id: row.id, ...row.data() } as Record<string, any>))
-      .filter((row) => submissionDayKey(row) === day)
-      .sort((a, b) => submissionMs(b) - submissionMs(a));
-    const best = rows[0] || null;
-    if (best && rawSolvePoints(best) >= (credited?.solveScore || 0)) return best;
   } catch (err) {
     console.error(err);
   }
@@ -769,6 +780,207 @@ export function aggregateCaseLeaderboard(submissions: Array<Record<string, any>>
     || a.latestTs - b.latestTs
     || a.studentName.localeCompare(b.studentName, 'ar')
   ));
+}
+
+const CASE_BOARD_DOC_ID = 'case_leaderboard';
+const CASE_BOARD_DAY_START = '2026-10-29';
+const CASE_BOARD_CACHE_KEY = 'nurs_case_board_v1';
+const CASE_BOARD_CACHE_MS = 60 * 1000;
+
+function buildPublishedCaseBoard(rows: Array<Record<string, any>>) {
+  const totals = new Map<string, CaseLeaderboardRow>();
+  const days: Array<Record<string, unknown>> = [];
+  for (const row of rows) {
+    const { phone, studentName } = caseBoardIdentity(row);
+    const key = phone || `name:${studentName}`;
+    const ms = submissionMs(row);
+    const current = totals.get(key) || { phone, studentName, totalScore: 0, latestTs: 0 };
+    current.totalScore += Number(row.score) || 0;
+    if (ms >= current.latestTs) {
+      current.latestTs = ms;
+      current.studentName = studentName;
+      if (phone) current.phone = phone;
+    }
+    totals.set(key, current);
+    const day = submissionDayKey(row);
+    if (!day || day < CASE_BOARD_DAY_START) continue;
+    const adjust = adjustmentSum(row);
+    const dayRow: Record<string, unknown> = {
+      phone,
+      studentName,
+      day,
+      score: Number(row.score) || 0,
+      solveScore: typeof row.solveScore === 'number' ? row.solveScore : null,
+      solveMs: Number(row.solveMs) || 0,
+      bonusAmount: Number(row.bonusAmount) || 0,
+      persistenceBonus: Number(row.persistenceBonus) || 0,
+      awardBonus: Number(row.awardBonus) || 0,
+      timestamp: ms,
+    };
+    if (adjust) dayRow.scoreAdjustments = [{ delta: adjust }];
+    days.push(dayRow);
+  }
+  const payload = {
+    updatedAt: Date.now(),
+    totals: [...totals.values()],
+    days: JSON.stringify(days).length > 850_000
+      ? days.map(({ studentName: _name, ...rest }) => rest)
+      : days,
+  };
+  return payload;
+}
+
+function rememberPublishedBoard(payload: { totals: CaseLeaderboardRow[]; days: Array<Record<string, any>> }) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = JSON.stringify({ at: Date.now(), totals: payload.totals, days: payload.days });
+    if (raw.length > 1_500_000) return;
+    sessionStorage.setItem(CASE_BOARD_CACHE_KEY, raw);
+  } catch {
+    /* private mode or quota */
+  }
+}
+
+function slimPublishedDay(row: Record<string, any>) {
+  const { phone, studentName } = caseBoardIdentity(row);
+  const adjust = adjustmentSum(row);
+  const dayRow: Record<string, unknown> = {
+    phone,
+    studentName,
+    day: submissionDayKey(row),
+    score: Number(row.score) || 0,
+    solveScore: typeof row.solveScore === 'number' ? row.solveScore : null,
+    solveMs: Number(row.solveMs) || 0,
+    bonusAmount: Number(row.bonusAmount) || 0,
+    persistenceBonus: Number(row.persistenceBonus) || 0,
+    awardBonus: Number(row.awardBonus) || 0,
+    timestamp: submissionMs(row),
+  };
+  if (adjust) dayRow.scoreAdjustments = [{ delta: adjust }];
+  return dayRow;
+}
+
+function mergeRowIntoBoard(data: Record<string, any>, row: Record<string, any>) {
+  if (!Array.isArray(data.totals)) return null;
+  const { phone, studentName } = caseBoardIdentity(row);
+  const key = phone || `name:${studentName}`;
+  const ms = submissionMs(row);
+  const day = submissionDayKey(row);
+  const score = Number(row.score) || 0;
+  const totals = (data.totals as CaseLeaderboardRow[]).map((item) => ({ ...item }));
+  let current = totals.find((item) => (item.phone || `name:${item.studentName}`) === key);
+  if (!current) {
+    current = { phone, studentName, totalScore: 0, latestTs: 0 };
+    totals.push(current);
+  }
+  const days = (Array.isArray(data.days) ? data.days : []).map((item) => ({ ...item }));
+  const index = days.findIndex((item) => String(item.phone || '') === phone && String(item.day || '') === day);
+  if (index >= 0) {
+    current.totalScore += score - (Number(days[index].score) || 0);
+    days[index] = slimPublishedDay(row);
+  } else {
+    current.totalScore += score;
+    if (day && day >= CASE_BOARD_DAY_START) days.push(slimPublishedDay(row));
+  }
+  if (ms >= Number(current.latestTs || 0)) {
+    current.latestTs = ms;
+    current.studentName = studentName;
+    if (phone) current.phone = phone;
+  }
+  let packed = days;
+  if (JSON.stringify(packed).length > 850_000) {
+    const cutoff = addDaysYmd(riyadhParts().ymd, -70);
+    packed = packed.filter((item) => String(item.day || '') >= cutoff);
+  }
+  return { updatedAt: Date.now(), totals, days: packed };
+}
+
+async function patchPublishedCaseBoard(db: Firestore, row: Record<string, any>) {
+  const ref = doc(db, 'site_settings', CASE_BOARD_DOC_ID);
+  const next = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return null;
+    const merged = mergeRowIntoBoard(snap.data() as Record<string, any>, row);
+    if (!merged) return null;
+    tx.set(ref, merged);
+    return merged;
+  });
+  if (next) rememberPublishedBoard(next);
+}
+
+async function publishCaseLeaderboard(db: Firestore, rows: Array<Record<string, any>>) {
+  const payload = buildPublishedCaseBoard(rows);
+  await setDoc(doc(db, 'site_settings', CASE_BOARD_DOC_ID), payload);
+  rememberPublishedBoard(payload);
+}
+
+/** أول فتح للوحة يبني الملخص مرة واحدة. بعدها كل تسليم يحدّث صاحبه فقط. */
+export async function ensurePublishedCaseBoard(db: Firestore) {
+  const ready = await loadPublishedCaseBoard(db);
+  if (ready) return ready;
+  if (typeof window === 'undefined' || !auth.currentUser) return null;
+
+  const lockRef = doc(db, 'site_settings', 'case_leaderboard_lock');
+  const boardRef = doc(db, 'site_settings', CASE_BOARD_DOC_ID);
+  let won = false;
+  try {
+    won = await runTransaction(db, async (tx) => {
+      const lock = await tx.get(lockRef);
+      const at = Number(lock.data()?.at || 0);
+      if (lock.exists() && Date.now() - at < 120_000) return false;
+      tx.set(lockRef, { at: Date.now() });
+      return true;
+    });
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+
+  if (won) {
+    try {
+      await loadCaseSubmissions(db, { force: true });
+    } catch (err) {
+      console.error(err);
+    }
+  } else {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const snap = await getDoc(boardRef);
+      if (snap.exists()) break;
+    }
+  }
+  return loadPublishedCaseBoard(db);
+}
+
+/** لوحة عامة: مستند واحد بدل مسح كل تسليمات دراسة الحالة */
+export async function loadPublishedCaseBoard(db: Firestore): Promise<{
+  totals: CaseLeaderboardRow[];
+  days: Array<Record<string, any>>;
+} | null> {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(CASE_BOARD_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { at?: number; totals?: CaseLeaderboardRow[]; days?: Array<Record<string, any>> };
+        if (
+          Date.now() - Number(parsed.at || 0) < CASE_BOARD_CACHE_MS
+          && Array.isArray(parsed.totals)
+          && Array.isArray(parsed.days)
+        ) {
+          return { totals: parsed.totals, days: parsed.days };
+        }
+      }
+    } catch {
+      /* ignore broken cache */
+    }
+  }
+  const snap = await getDoc(doc(db, 'site_settings', CASE_BOARD_DOC_ID));
+  if (!snap.exists()) return null;
+  const data = snap.data() as { totals?: CaseLeaderboardRow[]; days?: Array<Record<string, any>> };
+  const totals = Array.isArray(data.totals) ? data.totals : [];
+  const days = Array.isArray(data.days) ? data.days : [];
+  rememberPublishedBoard({ totals, days });
+  return { totals, days };
 }
 
 export function topCaseStudyPhones(

@@ -146,16 +146,21 @@ function persist(name: string, rows: CloudRow[]) {
   }
 }
 
-function readDisk(name: string): CloudRow[] | null {
+function readDiskEntry(name: string): { at: number; rows: CloudRow[] } | null {
   if (typeof window === 'undefined' || MEMORY_ONLY.has(name)) return null;
   try {
     const raw = localStorage.getItem(`${CACHE_PREFIX}${name}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { rows?: CloudRow[] };
-    return Array.isArray(parsed.rows) ? parsed.rows : null;
+    const parsed = JSON.parse(raw) as { at?: number; rows?: CloudRow[] };
+    if (!Array.isArray(parsed.rows)) return null;
+    return { at: Number(parsed.at) || 0, rows: parsed.rows };
   } catch {
     return null;
   }
+}
+
+function readDisk(name: string): CloudRow[] | null {
+  return readDiskEntry(name)?.rows ?? null;
 }
 
 export function peekCloudCollection<T extends { id: string } = CloudRow>(name: string): T[] | null {
@@ -200,6 +205,13 @@ export async function loadCloudCollection<T extends { id: string } = CloudRow>(
   const cached = memory.get(name);
   if (!options?.force && cached && Date.now() - cached.at < maxAge && cached.at > 0) {
     return cached.rows as T[];
+  }
+  if (!options?.force) {
+    const disk = readDiskEntry(name);
+    if (disk && disk.at > 0 && Date.now() - disk.at < maxAge) {
+      memory.set(name, disk);
+      return disk.rows as T[];
+    }
   }
 
   const pending = inflight.get(name);
