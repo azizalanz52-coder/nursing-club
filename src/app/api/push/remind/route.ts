@@ -22,10 +22,10 @@ export async function GET(request: Request) {
   }
   const today = riyadhDay();
   const pending = (await loadPushDevices()).filter((device) => device.caseDay !== today);
-  const sent = await sendWebPush(pending, {
+  const result = await sendWebPush(pending, {
     title: 'تذكير بحل تحديات اليوم',
     body: 'دراسة الحالة وتحديات النادي لسا بانتظارك.',
     href: '/games',
   });
-  return NextResponse.json({ ok: true, sent });
+  return NextResponse.json({ ok: true, sent: result.sent, reason: result.reason });
 }

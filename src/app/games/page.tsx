@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ClubIcon } from '../components/icons';
+import EnablePushButton from '../components/EnablePushButton';
 
 const CARDS = [
   {
@@ -35,6 +36,7 @@ export default function GamesHubPage() {
           كل يوم تحدٍ جديد
         </p>
         <h1 className="mt-4 text-3xl font-black text-[#630517] sm:text-4xl">الألعاب والتحديات</h1>
+        <EnablePushButton />
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {CARDS.map((card) => (
             <Link

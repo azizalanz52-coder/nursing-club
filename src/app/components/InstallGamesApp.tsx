@@ -94,9 +94,18 @@ export default function InstallGamesApp() {
       return;
     }
     setPushLabel('جاري التفعيل...');
-    const ok = await enableClubPush(db, phone).catch(() => false);
-    setPushLabel(ok ? 'التنبيهات مفعّلة' : 'ما تم التفعيل');
+    const result = await enableClubPush(db, phone).catch(() => ({ ok: false, reason: 'ما تم التفعيل' }));
+    setPushLabel(result.reason);
   };
+
+  useEffect(() => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const phone = localStorage.getItem('userPhone') || localStorage.getItem('phone') || '';
+    if (!phone) return;
+    void enableClubPush(db, phone).then((result) => {
+      if (result.ok) setPushLabel(result.reason);
+    }).catch(() => undefined);
+  }, []);
 
   const install = async () => {
     if (!promptEvent) return;

@@ -50,6 +50,6 @@ export async function POST(request: Request) {
   if (!await canSend(idToken, sender)) return NextResponse.json({ ok: false }, { status: 403 });
 
   const devices = (await loadPushDevices()).filter((device) => canonicalPhone(device.phone) === phone);
-  const sent = await sendWebPush(devices, { title, body: text, href });
-  return NextResponse.json({ ok: true, sent });
+  const result = await sendWebPush(devices, { title, body: text, href });
+  return NextResponse.json({ ok: true, sent: result.sent, reason: result.reason });
 }

@@ -49,30 +49,70 @@ async function writeDevice(db: Firestore, phone: string, device: StoredDevice) {
   });
 }
 
-export async function enableClubPush(db: Firestore, phone: string) {
+export type PushEnableResult = { ok: boolean; reason: string };
+
+function iosDevice() {
+  const ua = navigator.userAgent || '';
+  return /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function openedFromHomeScreen() {
+  const iosStandalone = 'standalone' in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  return window.matchMedia('(display-mode: standalone)').matches || iosStandalone;
+}
+
+export async function enableClubPush(db: Firestore, phone: string): Promise<PushEnableResult> {
   const key = canonicalPhone(phone) || String(phone || '').trim();
-  if (!key) return false;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return false;
+  if (!key) return { ok: false, reason: 'سجّل دخولك أولاً' };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return { ok: false, reason: 'هذا المتصفح ما يدعم التنبيهات' };
+  }
+  if (iosDevice() && !openedFromHomeScreen()) {
+    return { ok: false, reason: 'افتح الموقع من أيقونة الشاشة الرئيسية ثم فعّل' };
+  }
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return false;
-  const registration = await navigator.serviceWorker.ready;
+  if (permission !== 'granted') return { ok: false, reason: 'السماح بالإشعارات مرفوض' };
+  let registration: ServiceWorkerRegistration;
+  try {
+    registration = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  } catch {
+    return { ok: false, reason: 'ما تجهز ملف التنبيهات' };
+  }
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-    });
+    try {
+      const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer;
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey,
+      });
+    } catch {
+      return { ok: false, reason: 'المتصفح رفض تسجيل التنبيهات' };
+    }
   }
   const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return false;
-  await writeDevice(db, key, {
-    phone: key,
-    endpoint: json.endpoint,
-    p256dh: json.keys.p256dh,
-    auth: json.keys.auth,
-    caseDay: '',
-  });
-  return true;
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+    return { ok: false, reason: 'المتصفح ما أعطى بيانات الجهاز' };
+  }
+  try {
+    await auth.authStateReady();
+  } catch {
+    return { ok: false, reason: 'ادخل بحسابك ثم فعّل التنبيهات' };
+  }
+  if (!auth.currentUser) return { ok: false, reason: 'ادخل بحسابك ثم فعّل التنبيهات' };
+  try {
+    await writeDevice(db, key, {
+      phone: key,
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+      caseDay: '',
+    });
+  } catch {
+    return { ok: false, reason: 'ما انحفظ الجهاز' };
+  }
+  return { ok: true, reason: 'التنبيهات مفعّلة' };
 }
 
 export async function markCasePushDay(db: Firestore, phone: string, day: string) {
@@ -92,21 +132,36 @@ export async function markCasePushDay(db: Firestore, phone: string, day: string)
   });
 }
 
+export type PushSendResult = { sent: number; reason: string };
+
 export function pushIssuedCertificate(phone: string, title: string) {
-  pushClubNotice(phone, {
+  return pushClubNotice(phone, {
     title: 'تم إصدار شهادة لك',
     body: title || 'شهادتك جاهزة في الموقع.',
     href: '/certificates',
   });
 }
 
-export function pushClubNotice(phone: string, note: ClubPushNote) {
+export function pushMissNote(result: PushSendResult) {
+  if (result.sent > 0) return ' والإشعار انرسل.';
+  if (result.reason === 'no-devices') return ' الإشعار ما انرسل لأن الجهاز مو مسجّل.';
+  if (result.reason === 'no-key') return ' الإشعار ما انرسل لأن مفاتيح الإرسال مو على السيرفر.';
+  if (result.reason === 'no-auth') return ' الإشعار ما انرسل لأن جلسة الدخول انقطعت.';
+  return ' الإشعار ما انرسل.';
+}
+
+export async function pushClubNotice(phone: string, note: ClubPushNote): Promise<PushSendResult> {
   const key = canonicalPhone(phone) || String(phone || '').trim();
-  if (!key || !note.title) return;
-  void (async () => {
-    const token = await auth.currentUser?.getIdToken().catch(() => '');
-    if (!token) return;
-    await fetch('/api/push', {
+  if (!key || !note.title) return { sent: 0, reason: 'skipped' };
+  try {
+    await auth.authStateReady();
+  } catch {
+    return { sent: 0, reason: 'no-auth' };
+  }
+  const token = await auth.currentUser?.getIdToken().catch(() => '');
+  if (!token) return { sent: 0, reason: 'no-auth' };
+  try {
+    const response = await fetch('/api/push', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -118,6 +173,13 @@ export function pushClubNotice(phone: string, note: ClubPushNote) {
         body: note.body,
         href: note.href || '/',
       }),
-    }).catch(() => undefined);
-  })();
+    });
+    const data = await response.json().catch(() => ({}));
+    return {
+      sent: Number(data?.sent || 0),
+      reason: String(data?.reason || (response.ok ? 'failed' : 'failed')),
+    };
+  } catch {
+    return { sent: 0, reason: 'failed' };
+  }
 }

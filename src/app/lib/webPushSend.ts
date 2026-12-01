@@ -44,7 +44,8 @@ export async function loadPushDevices(): Promise<PushDevice[]> {
 export async function sendWebPush(devices: PushDevice[], note: PushNote) {
   const publicKey = process.env.VAPID_PUBLIC_KEY || '';
   const privateKey = process.env.VAPID_PRIVATE_KEY || '';
-  if (!publicKey || !privateKey || devices.length === 0) return 0;
+  if (!publicKey || !privateKey) return { sent: 0, reason: 'no-key' };
+  if (devices.length === 0) return { sent: 0, reason: 'no-devices' };
   setVapidDetails(
     process.env.VAPID_SUBJECT || 'mailto:0553731265@accounts.nursing-club.app',
     publicKey,
@@ -68,5 +69,5 @@ export async function sendWebPush(devices: PushDevice[], note: PushNote) {
       console.error('push failed', status);
     }
   }
-  return sent;
+  return { sent, reason: sent > 0 ? 'sent' : 'failed' };
 }

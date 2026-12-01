@@ -12,7 +12,7 @@ import { formatScientificDate, groupTextsByArchiveTitle, scientificArchiveTitle,
 import { DISCOVER_GALLERY_FOLDER, DISCOVER_GALLERY_MAX_PHOTOS, filterFilesWithinLimit, filterMediaFilesWithinLimit, isOverUploadLimit, isPlaceholderCertMedia, mediaUploadLimitMessage, requireAuthUser, uploadClubFile, uploadClubFiles, uploadLimitMessage, uploadMediaFiles, uploadingLabel } from '../lib/uploadFile';
 import { countEventGalleryPhotos, subscribeDiscoverGalleryFiles, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import { findExistingIssuedCertificate, upsertIssuedCertificate } from '../lib/issueCertificate';
-import { pushIssuedCertificate } from '../lib/clubPush';
+import { pushIssuedCertificate, pushMissNote } from '../lib/clubPush';
 import { queueSpecialCertGreeting, SPECIAL_CERT_CATEGORY } from '../lib/specialCertificates';
 import { DEFAULT_WELCOME_BANNER, WELCOME_BANNER_ID } from '../lib/welcomeBanner';
 import { BANNER_CONTROL_DOC, CLUB_AWARD_POSTER_BANNER, CLUB_AWARD_POSTER_ID, readBannerControl } from '../lib/clubAwardCelebration';
@@ -903,7 +903,9 @@ export default function AdminDashboard() {
         record,
         fileUrl: newFile,
       });
-      if (phone && saved.created) pushIssuedCertificate(phone, title);
+      const pushNote = phone && saved.created
+        ? pushMissNote(await pushIssuedCertificate(phone, title))
+        : '';
 
       if (phone && universityId) {
         try {
@@ -931,8 +933,8 @@ export default function AdminDashboard() {
 
       setCertificates((prev) => [updatedCert, ...prev.filter((cert) => cert.id !== saved.id)]);
       setModalMessage(saved.created
-        ? 'تم اصدار ونشر الشهادة وربطها برقم الجوال وكلمة المرور بنجاح! 🎓✨'
-        : 'تم تحديث الشهادة. السجل السابق بقي كما هو وتم استبدال الملف فقط إذا رفعته.');
+        ? `تم اصدار ونشر الشهادة وربطها برقم الجوال وكلمة المرور بنجاح! 🎓✨${pushNote}`
+        : 'تم تحديث الشهادة. السجل السابق بقي كما هو وتم استبدال الملف فقط إذا رفعته. التحديث ما يرسل إشعاراً.');
       resetCertForm();
       setModalType('success');
     } catch (err) {
@@ -981,7 +983,9 @@ export default function AdminDashboard() {
         },
         fileUrl: specialFile,
       });
-      if (savedPhone && saved.created) pushIssuedCertificate(savedPhone, title);
+      const pushNote = savedPhone && saved.created
+        ? pushMissNote(await pushIssuedCertificate(savedPhone, title))
+        : '';
       if (savedPhone && universityId) {
         try {
           await linkCertificatesToIdentity(db, savedPhone, universityId);
@@ -1023,8 +1027,8 @@ export default function AdminDashboard() {
       setSpecialMessage('');
       setSpecialFile('');
       setModalMessage(greeted
-        ? `تم إصدار الشهادة الخاصة لـ ${recipientName}. أول ما يدخل الموقع تظهر له المباركة مرة واحدة، والشهادة تبقى في السجل.`
-        : `انحفظت الشهادة في السجل، لكن ما لقيت حساباً على ${savedPhone}. المباركة تظهر إذا سجّل الدخول بنفس الجوال.`);
+        ? `تم إصدار الشهادة الخاصة لـ ${recipientName}. أول ما يدخل الموقع تظهر له المباركة مرة واحدة، والشهادة تبقى في السجل.${pushNote}`
+        : `انحفظت الشهادة في السجل، لكن ما لقيت حساباً على ${savedPhone}. المباركة تظهر إذا سجّل الدخول بنفس الجوال.${pushNote}`);
       setModalType('success');
     } catch (err) {
       console.error(err);
