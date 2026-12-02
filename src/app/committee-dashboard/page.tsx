@@ -253,6 +253,10 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
       localStorage.setItem('userPhone', phone);
       setUserPhone(phone);
       const cachedDash = readDashCache(phone);
+      if (isPrivilegedRole(String(cachedDash?.userData?.role || ''))) {
+        router.push('/admin');
+        return;
+      }
       if (cachedDash) {
         if (cachedDash.userData) setUserData(cachedDash.userData);
         if (cachedDash.managedCommitteeId) setManagedCommitteeId(String(cachedDash.managedCommitteeId));

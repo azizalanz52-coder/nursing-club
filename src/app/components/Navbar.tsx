@@ -101,8 +101,12 @@ export default function Navbar() {
       const applyUser = (data: Record<string, unknown>) => {
         const currentRole = String(data.role || 'عضو أساسي');
         setUserRole(currentRole);
-        const committee = String(data.assignedCommittee || data.committee || '').trim();
-        if (committee) setAssignedCommittee(committee);
+        if (isPrivilegedRole(currentRole)) {
+          setAssignedCommittee(null);
+        } else {
+          const committee = String(data.assignedCommittee || data.committee || '').trim();
+          if (committee) setAssignedCommittee(committee);
+        }
         if (data.fullName) {
           setUserName(String(data.fullName));
           localStorage.setItem('userName', String(data.fullName));
@@ -115,16 +119,17 @@ export default function Navbar() {
       };
 
       if (userDoc) applyUser(userDoc.data);
-      const hasCommittee = Boolean(userDoc?.data?.assignedCommittee || userDoc?.data?.committee);
+      const privileged = isPrivilegedRole(String(userDoc?.data?.role || ''));
+      const hasCommittee = !privileged && Boolean(userDoc?.data?.assignedCommittee || userDoc?.data?.committee);
       let acceptanceCommittee = '';
-      if (!hasCommittee) {
+      if (!privileged && !hasCommittee) {
         const acceptance = await resolveMemberAcceptance(db, userPhone, userDoc?.data || null);
         if (!cancelled && acceptance?.acceptedCommittee) {
           acceptanceCommittee = acceptance.acceptedCommittee;
           setAssignedCommittee(acceptance.acceptedCommittee);
         }
       }
-      const needsLeadershipLookup = !hasCommittee && !acceptanceCommittee;
+      const needsLeadershipLookup = !privileged && !hasCommittee && !acceptanceCommittee;
       if (needsLeadershipLookup) {
         const listed = await findListedLeadership(db, String(userDoc?.data?.fullName || storedName));
         if (!cancelled) {

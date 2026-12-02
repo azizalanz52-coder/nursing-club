@@ -1597,6 +1597,14 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
       try {
         const usersSnap = await getDocs(collection(db, 'users'));
         const fetchedUsers = usersSnap.docs.map((docSnap) => omitPassword({ phone: docSnap.id, ...docSnap.data() })) as UserAccount[];
+        const staleLeadership = fetchedUsers.filter((user) => isPrivilegedRole(user.role) && (user.assignedCommittee || (user as { committee?: string }).committee));
+        for (const user of staleLeadership) {
+          await updateDoc(doc(db, 'users', user.phone), {
+            assignedCommittee: deleteField(),
+            committee: deleteField(),
+          }).catch((err) => console.error(err));
+          user.assignedCommittee = '';
+        }
         setUsersList(fetchedUsers);
 
         const commSnapshot = await getDocs(collection(db, 'committees'));
@@ -1789,12 +1797,14 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
     if (!isSystemAdminUser) return;
     try {
       const userRef = doc(db, 'users', phone);
+      const leadership = isPrivilegedRole(newRole);
       await updateDoc(userRef, { 
         role: newRole,
         latestNotification: `مبروك! تم ترقيتك وتعيين رتبتك إلى (${newRole}) بنجاح 🎉`,
         [CASE_STUDY_DISTINGUISHED_FLAG]: newRole === DISTINGUISHED_MEMBER_ROLE ? false : deleteField(),
+        ...(leadership ? { assignedCommittee: deleteField(), committee: deleteField() } : {}),
       });
-      setUsersList(usersList.map((u) => u.phone === phone ? { ...u, role: newRole } : u));
+      setUsersList(usersList.map((u) => u.phone === phone ? { ...u, role: newRole, ...(leadership ? { assignedCommittee: '' } : {}) } : u));
       setModalMessage(`تم تحديث رتبة العضو إلى (${newRole}) بنجاح سحابياً! 🚀`);
       setModalType('success');
     } catch (err) {

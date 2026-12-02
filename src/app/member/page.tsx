@@ -98,9 +98,10 @@ export default function MemberSmartDashboard() {
       if (cached) {
         setCurrentUserName(cached.name || name);
         setUserRole(cached.role || 'عضو أساسي');
-        setAssignedCommittee(cached.committee || '');
+        const leadership = isPrivilegedRole(cached.role);
+        setAssignedCommittee(leadership ? '' : (cached.committee || ''));
         setUserNotification(cached.notification || '');
-        setUserCommitteeData(cached.committeeData);
+        setUserCommitteeData(leadership ? null : cached.committeeData);
         setLoading(false);
       }
       void fetchLinkedData(phone, name);
@@ -122,18 +123,20 @@ export default function MemberSmartDashboard() {
         if (uData) {
           if (uData.fullName) finalName = String(uData.fullName);
           if (uData.role) activeRole = String(uData.role);
-          if (uData.assignedCommittee || uData.committee) activeComm = String(uData.assignedCommittee || uData.committee);
+          if (!isPrivilegedRole(activeRole) && (uData.assignedCommittee || uData.committee)) {
+            activeComm = String(uData.assignedCommittee || uData.committee);
+          }
           if (uData.latestNotification) notification = String(uData.latestNotification);
           if (uData.universityId) universityId = normalizeUniversityId(uData.universityId);
         }
 
-        if (!activeComm) {
+        if (!activeComm && !isPrivilegedRole(activeRole)) {
           const acceptance = await resolveMemberAcceptance(db, context.phone, uData);
           if (acceptance?.status === 'مقبول') {
             activeComm = acceptance.acceptedCommittee || '';
           }
         }
-        if (!activeComm) {
+        if (!activeComm && !isPrivilegedRole(activeRole)) {
           const portalId = await resolvePortalCommitteeId(db, context.phone, uData);
           if (portalId) activeComm = committeesMeta[portalId]?.name || portalId;
         }
@@ -420,6 +423,18 @@ export default function MemberSmartDashboard() {
         {/* بطاقة اللجنة المرتبطة */}
         {loading ? (
           <div className="py-20 text-center text-slate-400 bg-white rounded-3xl border border-slate-200 inline-flex items-center justify-center gap-2 w-full">جاري مزامنة بيانات النظام... <ClubIcon name="clock" size={16} /></div>
+        ) : isAdmin ? (
+          <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xl space-y-4 text-center">
+            <p className="text-xs font-bold text-[#630517] bg-[#630517]/10 inline-flex px-3 py-1 rounded-full">رتبة القيادة</p>
+            <h3 className="text-2xl font-black text-slate-900">{userRole || 'قيادة النادي'}</h3>
+            <p className="text-xs text-slate-600">حساب القيادة ما يتبع لجنة. لوحة التحكم هي بوابتك.</p>
+            <Link
+              href="/admin"
+              className="inline-flex py-3 px-6 rounded-2xl bg-[#630517] text-[#F5D061] font-black text-xs shadow-md"
+            >
+              دخول لوحة التحكم
+            </Link>
+          </div>
         ) : userCommitteeData ? (
           <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xl space-y-6">
             <div className="flex items-center gap-4 border-b border-slate-100 pb-6">
