@@ -2,6 +2,8 @@ import {
   addDaysYmd,
   adjustmentSum,
   isCaseStudyStaffPhone,
+  CASE_BOARD_DAY_START,
+  rememberedStreakStart,
   caseBoardIdentity,
   personPhone,
   riyadhParts,
@@ -306,6 +308,7 @@ function titleCounts(subs: Array<Record<string, any>>, now = Date.now()) {
 
 function daysByPerson(subs: Array<Record<string, any>>) {
   const map = new Map<string, string[]>();
+  const starts = new Map<string, string>();
   for (const sub of subs) {
     const key = personKey(sub);
     const day = submissionDayKey(sub);
@@ -313,8 +316,25 @@ function daysByPerson(subs: Array<Record<string, any>>) {
     const list = map.get(key) || [];
     if (!list.includes(day)) list.push(day);
     map.set(key, list);
+    const noted = String(sub.streakStart || rememberedStreakStart(sub.phone) || '');
+    if (noted && (!starts.get(key) || noted < String(starts.get(key)))) starts.set(key, noted);
   }
-  return map;
+  return { map, starts };
+}
+
+function streakLength(days: string[], today: string, streakStart?: string) {
+  const current = consecutiveStreak(days, today);
+  if (!streakStart || streakStart >= CASE_BOARD_DAY_START) return current;
+  const set = new Set(days);
+  if (!set.has(CASE_BOARD_DAY_START)) return current;
+  const end = set.has(today) ? today : [...set].sort().at(-1) || '';
+  if (!end || streakStart > end) return current;
+  let cursor = CASE_BOARD_DAY_START;
+  while (cursor <= end) {
+    if (!set.has(cursor)) return current;
+    cursor = addDaysYmd(cursor, 1);
+  }
+  return eachYmd(streakStart, end).length;
 }
 
 export function aggregateWeeklyBoard(
@@ -337,12 +357,12 @@ export function aggregateWeeklyBoard(
   const lastWeekKeys = weekEndSaturday(lastWeekStart) >= WEEKLY_TITLES_START && isWeekLocked(lastWeekStart, now)
     ? new Set(championsOfWeek(submissions, lastWeekStart, now))
     : new Set<string>();
-  const dayMap = daysByPerson(submissions);
+  const { map: dayMap, starts } = daysByPerson(submissions);
   const raw = weekStats(submissions, weekStart, now);
 
   const withStreak = raw.map((row) => ({
     ...row,
-    streak: consecutiveStreak(dayMap.get(row.key) || [], today),
+    streak: streakLength(dayMap.get(row.key) || [], today, starts.get(row.key)),
     titles: titles.get(row.key) || 0,
     lastWeekChampion: lastWeekKeys.has(row.key),
     specialCert: (titles.get(row.key) || 0) >= WEEKLY_SPECIAL_CERT_TITLES,
@@ -396,10 +416,11 @@ export function decorateOverallBoard(
     ? new Set(championsOfWeek(submissions, lastWeekStart, now))
     : new Set<string>();
   const today = riyadhParts(now).ymd;
-  const dayMap = daysByPerson(submissions);
+  const { map: dayMap, starts } = daysByPerson(submissions);
   const streaks = overall.map((row) => {
     const key = row.phone || `name:${row.studentName}`;
-    return consecutiveStreak(dayMap.get(key) || [], today);
+    const streakStart = String(row.streakStart || starts.get(key) || '');
+    return streakLength(dayMap.get(key) || [], today, streakStart);
   });
   const longest = Math.max(0, ...streaks);
 

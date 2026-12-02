@@ -755,6 +755,8 @@ export type CaseLeaderboardRow = {
   studentName: string;
   totalScore: number;
   latestTs: number;
+  /** أول يوم في السلسلة الحالية إذا بدأت قبل ملخص اللوحة. */
+  streakStart?: string;
 };
 
 export const CASE_STUDY_DISTINGUISHED_COUNT = 5;
@@ -785,12 +787,31 @@ export function aggregateCaseLeaderboard(submissions: Array<Record<string, any>>
 }
 
 const CASE_BOARD_DOC_ID = 'case_leaderboard';
-const CASE_BOARD_DAY_START = '2026-10-29';
+export const CASE_BOARD_DAY_START = '2026-10-29';
+
+/** سلاسل بدأت قبل ملخص اللوحة، والأيام الأقدم ما عادت داخل الملخص. */
+const REMEMBERED_STREAK_STARTS: Record<string, string> = {
+  '0554484364': '2026-10-05',
+};
+
+export function rememberedStreakStart(phone?: string | null) {
+  const key = canonicalPhone(String(phone || ''));
+  return key ? REMEMBERED_STREAK_STARTS[key] || '' : '';
+}
 const CASE_BOARD_CACHE_KEY = 'nurs_case_board_v1';
 const CASE_BOARD_CACHE_MS = 60 * 1000;
 
+function currentStreakStart(days: Set<string>) {
+  const end = [...days].sort().at(-1);
+  if (!end) return '';
+  let cursor = end;
+  while (days.has(addDaysYmd(cursor, -1))) cursor = addDaysYmd(cursor, -1);
+  return cursor < CASE_BOARD_DAY_START ? cursor : '';
+}
+
 function buildPublishedCaseBoard(rows: Array<Record<string, any>>) {
   const totals = new Map<string, CaseLeaderboardRow>();
+  const history = new Map<string, Set<string>>();
   const days: Array<Record<string, unknown>> = [];
   for (const row of rows) {
     const { phone, studentName } = caseBoardIdentity(row);
@@ -805,6 +826,11 @@ function buildPublishedCaseBoard(rows: Array<Record<string, any>>) {
     }
     totals.set(key, current);
     const day = submissionDayKey(row);
+    if (day) {
+      const owned = history.get(key) || new Set<string>();
+      owned.add(day);
+      history.set(key, owned);
+    }
     if (!day || day < CASE_BOARD_DAY_START) continue;
     const adjust = adjustmentSum(row);
     const dayRow: Record<string, unknown> = {
@@ -821,6 +847,12 @@ function buildPublishedCaseBoard(rows: Array<Record<string, any>>) {
     };
     if (adjust) dayRow.scoreAdjustments = [{ delta: adjust }];
     days.push(dayRow);
+  }
+  for (const [key, current] of totals) {
+    const computed = currentStreakStart(history.get(key) || new Set());
+    const remembered = rememberedStreakStart(current.phone);
+    const start = [computed, remembered].filter(Boolean).sort()[0] || '';
+    if (start) current.streakStart = start;
   }
   const payload = {
     updatedAt: Date.now(),

@@ -991,10 +991,15 @@ export default function CaseStudyPage() {
         return;
       }
       const names = new Map(board.totals.map((row) => [row.phone || `name:${row.studentName}`, row.studentName]));
-      const days = board.days.map((row) => ({
-        ...row,
-        studentName: String(row.studentName || names.get(String(row.phone || '')) || 'مشارك'),
-      }));
+      const streakStarts = new Map(board.totals.map((row) => [row.phone || `name:${row.studentName}`, row.streakStart || '']));
+      const days = board.days.map((row) => {
+        const key = String(row.phone || '');
+        return {
+          ...row,
+          studentName: String(row.studentName || names.get(key) || 'مشارك'),
+          streakStart: streakStarts.get(key) || streakStarts.get(`name:${row.studentName}`) || '',
+        };
+      });
       const rows = [...board.totals].sort((a, b) => (
         b.totalScore - a.totalScore
         || a.latestTs - b.latestTs
