@@ -11,7 +11,7 @@ type CacheEntry = { at: number; rows: CloudRow[] };
 const memory = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<CloudRow[]>>();
 
-const CACHE_PREFIX = 'nurs_cloud_v1_';
+const CACHE_PREFIX = 'nurs_cloud_v2_';
 /** كان 25 ثانية فيعيد مسح كل المجموعات العامة عند كل تنقّل تقريبًا. */
 const FRESH_MS = 10 * 60 * 1000;
 const MAX_LS_CHARS = 1_800_000;
@@ -69,13 +69,25 @@ function slimValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(slimValue);
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
+    let stripped = false;
     for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
       if (key === 'password') continue;
-      out[key] = slimValue(nested);
+      if (typeof nested === 'string' && isHeavyBlob(nested)) stripped = true;
+      if (Array.isArray(nested) && nested.some((item) => typeof item === 'string' && isHeavyBlob(item))) stripped = true;
+      const next = slimValue(nested);
+      if (next && typeof next === 'object' && !Array.isArray(next) && (next as { mediaStripped?: boolean }).mediaStripped) {
+        stripped = true;
+      }
+      out[key] = next;
     }
+    if (stripped) out.mediaStripped = true;
     return out;
   }
   return value;
+}
+
+function cacheDroppedMedia(rows: CloudRow[]) {
+  return rows.some((row) => row.mediaStripped === true);
 }
 
 function defaultMapDoc(name: string, id: string, data: Record<string, unknown>): CloudRow {
@@ -165,9 +177,9 @@ function readDisk(name: string): CloudRow[] | null {
 
 export function peekCloudCollection<T extends { id: string } = CloudRow>(name: string): T[] | null {
   const mem = memory.get(name);
-  if (mem?.rows) return mem.rows as T[];
+  if (mem?.rows && !cacheDroppedMedia(mem.rows)) return mem.rows as T[];
   const disk = readDisk(name);
-  if (disk) {
+  if (disk && !cacheDroppedMedia(disk)) {
     memory.set(name, { at: 0, rows: disk });
     return disk as T[];
   }
@@ -208,7 +220,7 @@ export async function loadCloudCollection<T extends { id: string } = CloudRow>(
   }
   if (!options?.force) {
     const disk = readDiskEntry(name);
-    if (disk && disk.at > 0 && Date.now() - disk.at < maxAge) {
+    if (disk && disk.at > 0 && Date.now() - disk.at < maxAge && !cacheDroppedMedia(disk.rows)) {
       memory.set(name, disk);
       return disk.rows as T[];
     }
