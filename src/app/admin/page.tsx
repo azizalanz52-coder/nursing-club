@@ -1583,6 +1583,8 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
   const [warningMessageText, setWarningMessageText] = useState<string>('');
 
   const [usersList, setUsersList] = useState<UserAccount[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersLoadError, setUsersLoadError] = useState('');
   const [showIncompleteUsers, setShowIncompleteUsers] = useState(false);
   const [isCleaningIncompleteUsers, setIsCleaningIncompleteUsers] = useState(false);
 
@@ -1595,17 +1597,20 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
 
     const fetchCloudData = async () => {
       try {
+        setUsersLoading(true);
+        setUsersLoadError('');
         const usersSnap = await getDocs(collection(db, 'users'));
         const fetchedUsers = usersSnap.docs.map((docSnap) => omitPassword({ phone: docSnap.id, ...docSnap.data() })) as UserAccount[];
+        setUsersList(fetchedUsers);
+        setUsersLoading(false);
         const staleLeadership = fetchedUsers.filter((user) => isPrivilegedRole(user.role) && (user.assignedCommittee || (user as { committee?: string }).committee));
         for (const user of staleLeadership) {
-          await updateDoc(doc(db, 'users', user.phone), {
+          updateDoc(doc(db, 'users', user.phone), {
             assignedCommittee: deleteField(),
             committee: deleteField(),
           }).catch((err) => console.error(err));
           user.assignedCommittee = '';
         }
-        setUsersList(fetchedUsers);
 
         const commSnapshot = await getDocs(collection(db, 'committees'));
         if (!commSnapshot.empty) {
@@ -1617,6 +1622,8 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
         }
       } catch (err) {
         console.error('Error fetching cloud data:', err);
+        setUsersLoadError('تعذر تحميل الحسابات. حدّث الصفحة بعد قليل.');
+        setUsersLoading(false);
       }
     };
 
@@ -5205,10 +5212,12 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
               <div>
                 <h3 className="text-xl font-black text-slate-900">إدارة حسابات المستخدمين والرتب</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  الحسابات المسجلة في الموقع: <strong className="text-[#630517]">{registeredAccountsCount}</strong>
-                  {` • سجلوا الرقم الجامعي: ${completeRegisteredUsers.filter((usr) => usr.universityId).length}`}
-                  {userSearchQuery.trim() ? ` • المعروض الآن: ${filteredAndSortedUsers.length + 1}` : ''}
+                  الحسابات المسجلة في الموقع: <strong className="text-[#630517]">{usersLoading ? '...' : registeredAccountsCount}</strong>
+                  {usersLoading ? '' : ` • سجلوا الرقم الجامعي: ${completeRegisteredUsers.filter((usr) => usr.universityId).length}`}
+                  {userSearchQuery.trim() && !usersLoading ? ` • المعروض الآن: ${filteredAndSortedUsers.length + 1}` : ''}
                 </p>
+                {usersLoading ? <p className="text-xs font-bold text-[#630517] mt-1">جاري تحميل الحسابات والرتب...</p> : null}
+                {usersLoadError ? <p className="text-xs font-bold text-red-600 mt-1">{usersLoadError}</p> : null}
                 <p className="text-[11px] text-slate-400 mt-1">
                   المشرف العام ونائبة الرئيس يدخلون لوحة القيادة التشغيلية (طلبات، لجان، نشرة، شهادات). تغيير الرتب يبقى لمدير النظام فقط.
                 </p>
