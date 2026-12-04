@@ -29,6 +29,7 @@ import AwardConfetti from '../components/AwardConfetti';
 import WeeklyRaceBoard, { OverallRaceBoard } from '../components/WeeklyRaceExample';
 import WeeklyMechanismNotice from '../components/WeeklyMechanismNotice';
 import CaseStudyTrialPoll from '../components/CaseStudyTrialPoll';
+import CaseStudyFinalsPoll from '../components/CaseStudyFinalsPoll';
 import ShareResultButton from '../components/games/ShareResultButton';
 import { caseShareText } from '../lib/shareResult';
 import {
@@ -835,6 +836,7 @@ export default function CaseStudyPage() {
   const [timerArmed, setTimerArmed] = useState(false);
   const [weekNoticeBlocking, setWeekNoticeBlocking] = useState(true);
   const [trialPollBlocking, setTrialPollBlocking] = useState(true);
+  const [finalsPollBlocking, setFinalsPollBlocking] = useState(true);
 
   const [leaderboard, setLeaderboard] = useState<OverallBoardRow[]>([]);
   const [weeklyBoard, setWeeklyBoard] = useState<{ weekLabel: string; locked: boolean; live: boolean; rows: WeeklyBoardRow[] }>({
@@ -879,7 +881,7 @@ export default function CaseStudyPage() {
   }, [studentPhone]);
 
   useEffect(() => {
-    if (trialPollBlocking || weekNoticeBlocking || hasSubmittedToday || showResults || activeCases.length === 0) return;
+    if (trialPollBlocking || finalsPollBlocking || weekNoticeBlocking || hasSubmittedToday || showResults || activeCases.length === 0) return;
     if (typeof window === 'undefined') return;
     const phone = canonicalPhone(studentPhone) || studentPhone.trim();
     if (!phone) return;
@@ -972,7 +974,7 @@ export default function CaseStudyPage() {
       cancelled = true;
       if (timer) window.clearInterval(timer);
     };
-  }, [trialPollBlocking, weekNoticeBlocking, hasSubmittedToday, showResults, activeCases.length, studentPhone, studentName]);
+  }, [trialPollBlocking, finalsPollBlocking, weekNoticeBlocking, hasSubmittedToday, showResults, activeCases.length, studentPhone, studentName]);
 
   useEffect(() => {
     if (!showLeaderboardModal) return;
@@ -1258,9 +1260,10 @@ export default function CaseStudyPage() {
       </div>
 
       <CaseStudyTrialPoll onBlockingChange={setTrialPollBlocking} />
-      <WeeklyMechanismNotice paused={trialPollBlocking} onBlockingChange={setWeekNoticeBlocking} />
+      <CaseStudyFinalsPoll onBlockingChange={setFinalsPollBlocking} />
+      <WeeklyMechanismNotice paused={trialPollBlocking || finalsPollBlocking} onBlockingChange={setWeekNoticeBlocking} />
 
-      {!showResults && !hasSubmittedToday && activeCases.length > 0 && !trialPollBlocking && !weekNoticeBlocking && timerArmed ? (
+      {!showResults && !hasSubmittedToday && activeCases.length > 0 && !trialPollBlocking && !finalsPollBlocking && !weekNoticeBlocking && timerArmed ? (
         <div
           className="sticky top-16 z-40 mx-auto max-w-3xl px-4 pt-4"
           dir="rtl"
@@ -1386,7 +1389,7 @@ export default function CaseStudyPage() {
             <div key={slot} className="bg-white rounded-3xl h-64 border border-[#630517]/10 animate-pulse" />
           ))
         ) : null}
-        {studentPhone.trim() && !showResults && !hasSubmittedToday && !trialPollBlocking && !weekNoticeBlocking && !timerArmed ? (
+        {studentPhone.trim() && !showResults && !hasSubmittedToday && !trialPollBlocking && !finalsPollBlocking && !weekNoticeBlocking && !timerArmed ? (
           <div className="bg-white border border-[#F5D061]/60 rounded-3xl p-8 text-center space-y-5 shadow-sm" dir="rtl">
             <style>{`
               @keyframes caseGoldFlow {
