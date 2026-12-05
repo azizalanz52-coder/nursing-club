@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ClubIcon } from '../icons';
+import { CaseStudyPauseHint } from '../CaseStudyPause';
 
 const LINKS = [
   {
@@ -47,6 +48,7 @@ export default function CaseStudyCard() {
             <span className="block max-w-xl text-sm font-medium leading-relaxed text-[#fff6d6]">
               دراسة الحالة، تحدي الكلمة، ودقيقة الإسعاف. اضغط واختر وين تبي تدخل.
             </span>
+            <CaseStudyPauseHint />
           </span>
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-[#F5D061] text-[#630517] shadow-lg">
             <ClubIcon name={open ? 'chevronDown' : 'award'} size={28} />
@@ -61,6 +63,7 @@ export default function CaseStudyCard() {
               <span>
                 <span className="block text-base font-black">دراسة الحالة</span>
                 <span className="mt-1 block text-xs font-medium leading-relaxed text-[#fff6d6]/85">ثلاث حالات سريرية، أربع خيارات لكل حالة.</span>
+                <CaseStudyPauseHint />
               </span>
             </Link>
             <div className="grid gap-3 sm:grid-cols-2">

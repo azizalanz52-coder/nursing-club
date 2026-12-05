@@ -30,8 +30,8 @@ export const FINALS_CHOICE_LABEL: Record<FinalsChoice, string> = {
   continue: 'لا، يستمر التحدي',
 };
 
-export function isFinalsPollOpen(now = Date.now()) {
-  return now < FINALS_POLL_CLOSES_AT;
+export function isFinalsPollOpen(_now = Date.now()) {
+  return false;
 }
 
 export function summarizeFinalsVotes(rows: FinalsVote[]) {

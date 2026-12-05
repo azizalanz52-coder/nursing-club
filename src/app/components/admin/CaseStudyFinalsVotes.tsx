@@ -51,7 +51,7 @@ export default function CaseStudyFinalsVotes() {
           <p className="text-[11px] font-bold text-amber-800">
             {isFinalsPollOpen()
               ? `مفتوح حتى ${FINALS_POLL_CLOSES_LABEL}. في حال الموافقة على الإيقاف يُعلَن موعد العودة قبل التنفيذ.`
-              : 'الاستبيان مغلق.'}
+              : 'اعتُمد الإيقاف. التحدي يتوقف 5 ديسمبر الساعة 11:59 مساءً، ويعود 7 يناير 2027.'}
           </p>
         </div>
         <button

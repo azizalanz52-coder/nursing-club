@@ -30,6 +30,8 @@ import WeeklyRaceBoard, { OverallRaceBoard } from '../components/WeeklyRaceExamp
 import WeeklyMechanismNotice from '../components/WeeklyMechanismNotice';
 import CaseStudyTrialPoll from '../components/CaseStudyTrialPoll';
 import CaseStudyFinalsPoll from '../components/CaseStudyFinalsPoll';
+import { CaseStudyPauseBanner, CaseStudyPauseLock } from '../components/CaseStudyPause';
+import { caseStudyAccess } from '../lib/caseStudyPause';
 import ShareResultButton from '../components/games/ShareResultButton';
 import { caseShareText } from '../lib/shareResult';
 import {
@@ -837,6 +839,7 @@ export default function CaseStudyPage() {
   const [weekNoticeBlocking, setWeekNoticeBlocking] = useState(true);
   const [trialPollBlocking, setTrialPollBlocking] = useState(true);
   const [finalsPollBlocking, setFinalsPollBlocking] = useState(true);
+  const [pauseNow, setPauseNow] = useState(() => Date.now());
 
   const [leaderboard, setLeaderboard] = useState<OverallBoardRow[]>([]);
   const [weeklyBoard, setWeeklyBoard] = useState<{ weekLabel: string; locked: boolean; live: boolean; rows: WeeklyBoardRow[] }>({
@@ -881,7 +884,14 @@ export default function CaseStudyPage() {
   }, [studentPhone]);
 
   useEffect(() => {
-    if (trialPollBlocking || finalsPollBlocking || weekNoticeBlocking || hasSubmittedToday || showResults || activeCases.length === 0) return;
+    const timer = window.setInterval(() => setPauseNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const pauseAccess = caseStudyAccess(pauseNow);
+
+  useEffect(() => {
+    if (pauseAccess === 'paused' || trialPollBlocking || finalsPollBlocking || weekNoticeBlocking || hasSubmittedToday || showResults || activeCases.length === 0) return;
     if (typeof window === 'undefined') return;
     const phone = canonicalPhone(studentPhone) || studentPhone.trim();
     if (!phone) return;
@@ -974,7 +984,7 @@ export default function CaseStudyPage() {
       cancelled = true;
       if (timer) window.clearInterval(timer);
     };
-  }, [trialPollBlocking, finalsPollBlocking, weekNoticeBlocking, hasSubmittedToday, showResults, activeCases.length, studentPhone, studentName]);
+  }, [pauseAccess, trialPollBlocking, finalsPollBlocking, weekNoticeBlocking, hasSubmittedToday, showResults, activeCases.length, studentPhone, studentName]);
 
   useEffect(() => {
     if (!showLeaderboardModal) return;
@@ -1134,6 +1144,10 @@ export default function CaseStudyPage() {
 
   const handleSubmitAnswers = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (caseStudyAccess() === 'paused') {
+      alert('تحدي دراسة الحالة متوقف حتى 7 يناير 2027.');
+      return;
+    }
     if (!studentName.trim() || !studentPhone.trim()) {
       alert('سجّل دخولك أولاً حتى تُحفظ نقاطك.');
       return;
@@ -1220,8 +1234,13 @@ export default function CaseStudyPage() {
     }
   };
 
+  if (pauseAccess === 'paused') {
+    return <CaseStudyPauseLock now={pauseNow} />;
+  }
+
   return (
     <main className="min-h-screen bg-[#F6F0E8] text-slate-900 relative" dir="rtl">
+      <CaseStudyPauseBanner now={pauseNow} />
       <div className="relative overflow-hidden bg-gradient-to-r from-[#3a020c] via-[#630517] to-[#4A030F] text-white py-12 px-4 sm:px-6 shadow-xl border-b-4 border-[#F5D061]">
         <AwardConfetti />
         <div className="relative z-10 max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-6">

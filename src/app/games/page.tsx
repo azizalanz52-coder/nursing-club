@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ClubIcon } from '../components/icons';
 import EnablePushButton from '../components/EnablePushButton';
+import { CaseStudyPauseHint } from '../components/CaseStudyPause';
 
 const CARDS = [
   {
@@ -49,6 +50,7 @@ export default function GamesHubPage() {
               </span>
               <span className="block text-xl font-black">{card.title}</span>
               <span className="mt-2 block text-sm font-medium leading-relaxed text-[#fff6d6]">{card.text}</span>
+              {card.href === '/case-study' ? <CaseStudyPauseHint /> : null}
             </Link>
           ))}
         </div>
