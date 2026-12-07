@@ -849,6 +849,7 @@ export default function CaseStudyPage() {
     rows: [],
   });
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [pauseBoardState, setPauseBoardState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [boardTab, setBoardTab] = useState<'overall' | 'week'>('overall');
   const myLeaderboardRowRef = useRef<HTMLDivElement>(null);
 
@@ -994,6 +995,17 @@ export default function CaseStudyPage() {
     return () => window.clearTimeout(timer);
   }, [showLeaderboardModal, leaderboard]);
 
+  useEffect(() => {
+    if (pauseAccess !== 'paused' || pauseBoardState !== 'ready') return;
+    const timer = window.setTimeout(() => {
+      const row = myLeaderboardRowRef.current;
+      const box = row?.parentElement;
+      if (!row || !box) return;
+      box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [pauseAccess, pauseBoardState, leaderboard]);
+
   const fetchLeaderboard = async () => {
     try {
       const board = await ensurePublishedCaseBoard(db);
@@ -1028,10 +1040,23 @@ export default function CaseStudyPage() {
         })),
       });
       setLeaderboard(decorateOverallBoard(rows, days));
+      return true;
     } catch (err) {
       console.error(err);
+      return false;
     }
   };
+
+  useEffect(() => {
+    if (pauseAccess !== 'paused') return;
+    let cancelled = false;
+    void fetchLeaderboard().then((ok) => {
+      if (!cancelled) setPauseBoardState(ok ? 'ready' : 'error');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pauseAccess]);
 
   const checkIfAlreadySubmitted = async (phone: string) => {
     try {
@@ -1235,7 +1260,42 @@ export default function CaseStudyPage() {
   };
 
   if (pauseAccess === 'paused') {
-    return <CaseStudyPauseLock now={pauseNow} />;
+    const myPhone = canonicalPhone(studentPhone);
+    const myName = studentName.trim();
+    const myRank = leaderboard.findIndex((row) => (
+      (myPhone && row.phone === myPhone) || (!myPhone && myName && row.studentName === myName)
+    ));
+    return (
+      <CaseStudyPauseLock now={pauseNow}>
+        <section className="w-full rounded-3xl bg-white p-5 text-right text-slate-900 shadow-2xl">
+          <h2 className="flex items-center gap-2 text-xl font-black text-[#630517]">
+            <ClubIcon name="trophy" size={18} /> لوحة الصدارة
+          </h2>
+          <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">
+            التحدي متوقف، واللوحة للعرض. تقدر تشوف مركزك لين العودة.
+          </p>
+          {myRank >= 0 ? (
+            <p className="mt-3 rounded-2xl bg-[#630517] px-4 py-3 text-sm font-black text-[#F5D061]">
+              مركزك في الصدارة العامة: {myRank + 1}
+            </p>
+          ) : null}
+          <div className="mt-4 max-h-[62vh] space-y-2.5 overflow-y-auto pl-1">
+            {pauseBoardState === 'loading' ? (
+              <p className="py-8 text-center text-xs font-bold text-slate-400">جاري تحميل لوحة الصدارة...</p>
+            ) : pauseBoardState === 'error' ? (
+              <p className="py-8 text-center text-xs font-bold text-rose-700">تعذر تحميل اللوحة. حدّث الصفحة بعد قليل.</p>
+            ) : (
+              <OverallRaceBoard
+                rows={leaderboard}
+                myPhone={myPhone}
+                myName={myName}
+                myRef={myLeaderboardRowRef}
+              />
+            )}
+          </div>
+        </section>
+      </CaseStudyPauseLock>
+    );
   }
 
   return (
