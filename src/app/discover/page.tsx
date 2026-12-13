@@ -8,6 +8,7 @@ import { CLUB_GOALS, CLUB_MISSION, CLUB_VISION } from '../lib/clubIdentity';
 import { ClubIcon } from '../components/icons';
 import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
+import AchievementGallery, { type StudentAchievement } from '../components/AchievementGallery';
 
 const DEFAULT_PASSION_SLIDES = [
   {
@@ -60,16 +61,6 @@ const DEFAULT_PARTNERS: Array<{
   offerType?: string;
   offerCode?: string;
 }> = [];
-
-interface StudentAchievement {
-  id: string;
-  studentName?: string;
-  studentNames?: string[];
-  awardName: string;
-  image: string;
-  description: string;
-  createdAt: string;
-}
 
 interface PartnerItem {
   id: string;
@@ -365,80 +356,7 @@ export default function DiscoverPage() {
         </div>
       </section>
 
-      {studentAchievements.length > 0 && (
-        <section className="py-20 bg-gradient-to-b from-amber-50/60 via-white to-slate-50 border-b border-amber-200/50 overflow-hidden">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            <Reveal className="text-center max-w-2xl mx-auto space-y-3">
-              <span className="inline-block px-4 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold tracking-widest uppercase shadow-sm">
-                <span className="inline-flex items-center gap-1.5"><ClubIcon name="trophy" size={13} /> إنجازات الطلبة</span>
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-                إنجازات طلبة كلية التمريض
-              </h2>
-              <p className="text-slate-600 text-sm sm:text-base font-medium">
-                نحتفي بنخبة من طلاب وطالبات كلية التمريض بجامعة حفر الباطن الحاصلين على جوائز ومراكز متقدمة تشرف الكلية والنادي.
-              </p>
-            </Reveal>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {studentAchievements.map((ach, index) => {
-                const namesList = ach.studentNames && ach.studentNames.length > 0
-                  ? ach.studentNames
-                  : (ach.studentName ? ach.studentName.split(/[,،\n]+/).map(n => n.trim()).filter(Boolean) : []);
-
-                return (
-                  <Reveal key={ach.id} delay={index * 80}>
-                    <article className="bg-white rounded-[1.75rem] overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col h-full group">
-                      <div className="relative h-56 sm:h-72 overflow-hidden bg-slate-100">
-                        <img
-                          src={ach.image || '/logo.png'}
-                          alt={ach.awardName}
-                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = '/logo.png';
-                          }}
-                        />
-                      </div>
-
-                      <div className="p-5 sm:p-6 flex flex-col gap-3.5 flex-1">
-                        <h3 className="text-slate-900 font-black text-lg leading-snug">
-                          {ach.awardName}
-                        </h3>
-                        <div className="flex flex-wrap gap-2">
-                          {namesList.length > 0 ? (
-                            namesList.map((name, idx) => (
-                              <span
-                                key={`${ach.id}-name-${idx}`}
-                                className="px-3 py-1.5 rounded-full bg-amber-50 text-amber-950 text-xs font-bold border border-amber-100"
-                              >
-                                {name}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-bold">
-                              فريق كلية التمريض
-                            </span>
-                          )}
-                        </div>
-
-                        {ach.description ? (
-                          <p className="text-slate-600 text-sm leading-relaxed">
-                            {ach.description}
-                          </p>
-                        ) : null}
-
-                        <p className="mt-auto pt-1 text-[11px] text-slate-400 font-bold">
-                          كلية التمريض — جامعة حفر الباطن
-                        </p>
-                      </div>
-                    </article>
-                  </Reveal>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
+      <AchievementGallery items={studentAchievements} />
 
       <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
