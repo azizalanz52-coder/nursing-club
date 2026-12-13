@@ -36,10 +36,22 @@ function yearOf(value?: string) {
   return Number.isNaN(date.getTime()) ? '' : String(date.getFullYear());
 }
 
-export default function HallExperience() {
-  const [items, setItems] = useState<StudentAchievement[] | null>(null);
+export default function HallExperience({
+  embedded = false,
+  items: externalItems,
+}: {
+  embedded?: boolean;
+  items?: StudentAchievement[];
+} = {}) {
+  const [items, setItems] = useState<StudentAchievement[] | null>(
+    externalItems === undefined ? null : externalItems,
+  );
 
   useEffect(() => {
+    if (externalItems !== undefined) {
+      setItems(externalItems);
+      return;
+    }
     const cached = peekCloudCollection<StudentAchievement>('student_achievements');
     if (cached?.length) setItems(cached);
     let live = true;
@@ -54,22 +66,23 @@ export default function HallExperience() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [externalItems]);
 
   if (!items) {
-    return <p className="hall-wait">يُضاء الرواق…</p>;
+    return <p className={`hall-wait${embedded ? ' is-embedded' : ''}`}>يُضاء الرواق…</p>;
   }
   if (items.length === 0) {
-    return <p className="hall-wait">لا لوحات في الرواق بعد.</p>;
+    return <p className={`hall-wait${embedded ? ' is-embedded' : ''}`}>لا لوحات في الرواق بعد.</p>;
   }
 
-  return <HistoricHall items={items} />;
+  return <HistoricHall items={items} embedded={embedded} />;
 }
 
-function HistoricHall({ items }: { items: StudentAchievement[] }) {
+function HistoricHall({ items, embedded = false }: { items: StudentAchievement[]; embedded?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const projectRef = useRef<(() => { left: number; top: number; width: number; height: number } | null) | null>(null);
+  const focusedItemRef = useRef<StudentAchievement | null>(null);
   const frozenRef = useRef(false);
   const apiRef = useRef({
     escape: () => false,
@@ -115,7 +128,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       if (dead) return;
 
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const small = () => window.matchMedia(SMALL).matches;
+      const small = () => embedded || window.matchMedia(SMALL).matches;
       const PW = 1.36;
       const PH = 1.36 * (4 / 3);
       const PY = 1.95;
@@ -139,6 +152,8 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x1a0c0e);
       scene.fog = new THREE.Fog(0x1a0c0e, 10, 46);
+      const world = new THREE.Group();
+      scene.add(world);
       const camera = new THREE.PerspectiveCamera(56, 1, 0.05, 100);
       const textures = new Set<import('three').Texture>();
       const geometries = new Set<import('three').BufferGeometry>();
@@ -176,7 +191,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         }),
       );
       outerWall.position.y = 3.1;
-      scene.add(outerWall);
+      world.add(outerWall);
 
       const innerWall = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(12.2, 12.2, 6.2, 120, 1, true)),
@@ -187,7 +202,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         }),
       );
       innerWall.position.y = 3.1;
-      scene.add(innerWall);
+      world.add(innerWall);
 
       const floorBoard = document.createElement('canvas');
       floorBoard.width = 1024;
@@ -206,7 +221,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         new THREE.MeshBasicMaterial({ map: trackTex(new THREE.CanvasTexture(floorBoard)), fog: true }),
       );
       floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
+      world.add(floor);
 
       const ceiling = new THREE.Mesh(
         trackGeo(new THREE.CircleGeometry(18, 160)),
@@ -214,7 +229,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       );
       ceiling.rotation.x = -Math.PI / 2;
       ceiling.position.y = 6.2;
-      scene.add(ceiling);
+      world.add(ceiling);
 
       const glowBoard = document.createElement('canvas');
       glowBoard.width = 256;
@@ -441,7 +456,7 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
           );
           label.position.set(0, PY - PH / 2 - 0.12 - labelH / 2, 0.04);
           group.add(label);
-          scene.add(group);
+          world.add(group);
         }
       };
 
@@ -452,9 +467,32 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       const hintA = root.querySelector<HTMLElement>('[data-hint-a]');
       const hintB = root.querySelector<HTMLElement>('[data-hint-b]');
       const pill = root.querySelector<HTMLElement>('[data-pill]');
+      const placePill = (clientX: number, clientY: number, visible: boolean) => {
+        if (!pill) return;
+        if (!visible) {
+          pill.style.opacity = '0';
+          pill.classList.remove('is-on');
+          return;
+        }
+        if (embedded) {
+          const rect = root.getBoundingClientRect();
+          pill.style.left = `${clientX - rect.left}px`;
+          pill.style.top = `${clientY - rect.top}px`;
+        } else {
+          pill.style.left = `${clientX}px`;
+          pill.style.top = `${clientY}px`;
+        }
+        pill.style.opacity = '1';
+        pill.classList.add('is-on');
+      };
 
       const setHint = (focused: boolean) => {
         if (!hintA || !hintB) return;
+        if (embedded) {
+          hintA.textContent = focused ? 'اختر الإنجاز لعرض تفاصيله' : '';
+          hintB.textContent = focused ? 'اضغط خارج اللوحة للرجوع' : '';
+          return;
+        }
         hintA.textContent = focused ? 'اختر الإنجاز لعرض تفاصيله' : 'مرّر أو اسحب للتنقّل داخل الرواق';
         hintB.textContent = focused ? 'اضغط خارج اللوحة أو Esc للرجوع' : 'اختر إنجازاً للاقتراب منه';
       };
@@ -472,6 +510,47 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       let introStart = 0;
       const glideMs = reduce ? 0 : 950;
       const introMs = reduce ? 0 : 1400;
+      const CRUISE = 0.42;
+      let motionPaused = false;
+      let motionTh = D;
+      let displayTh = D;
+      let motionMark = performance.now();
+      let resumeTimer = 0;
+      const pauseMotion = () => {
+        displayTh = currentViewTh();
+        motionTh = displayTh;
+        targetTh = displayTh;
+        motionPaused = true;
+        root.classList.add('is-manual');
+        window.clearTimeout(resumeTimer);
+        resumeTimer = window.setTimeout(() => {
+          if (dead || frozenRef.current || mode === 'focus' || mode === 'glide' || mode === 'intro') return;
+          resumeMotion();
+        }, 8000);
+      };
+      const resumeMotion = () => {
+        motionPaused = false;
+        motionTh = displayTh;
+        targetTh = displayTh;
+        motionMark = performance.now();
+        root.classList.remove('is-manual');
+      };
+      const setManual = (manual: boolean) => {
+        if (manual) pauseMotion();
+        else resumeMotion();
+      };
+      cleaners.push(() => window.clearTimeout(resumeTimer));
+      Object.defineProperty(root, '__hall', {
+        configurable: true,
+        value: {
+          get mode() { return mode; },
+          get paused() { return motionPaused; },
+          get th() { return pose.th; },
+          get frozen() { return frozenRef.current; },
+          pause: pauseMotion,
+          resume: resumeMotion,
+        },
+      });
 
       const apply = (next: Pose) => {
         camera.position.set(next.r * Math.cos(next.th), next.y, next.r * Math.sin(next.th));
@@ -499,28 +578,43 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         mode = 'glide';
       };
 
+      const currentViewTh = () => (
+        !motionPaused && mode === 'walk' && !frozenRef.current
+          ? motionTh + ((performance.now() - motionMark) / 1000) * CRUISE
+          : displayTh
+      );
+
       const stepBack = () => {
         const back = walkOffset();
         const walk = walkBase();
+        world.rotation.y = 0;
         targetTh = pose.th + back;
+        motionTh = targetTh;
+        motionMark = performance.now();
         focusMesh = null;
+        focusedItemRef.current = null;
         setHint(false);
         startGlide({ ...walk, th: targetTh }, 'walk');
-        if (pill) pill.style.opacity = '0';
+        placePill(0, 0, false);
       };
 
       const focusOn = (mesh: import('three').Mesh) => {
         const data = mesh.userData as { item: StudentAchievement; angle: number; wall: Wall };
         const portrait = small();
         const outer = data.wall === 'outer';
+        pauseMotion();
+        const viewTh = currentViewTh();
+        world.rotation.y = 0;
+        pose.th = viewTh;
         const to: Pose = {
-          th: approach(pose.th, data.angle),
+          th: approach(viewTh, data.angle),
           r: outer ? (portrait ? 18 - 5.2 : 18 - 4.26) : (portrait ? 12.2 + 5.2 : 12.2 + 4.26),
           yaw: outer ? Math.PI / 2 : -Math.PI / 2,
           y: portrait ? PY - 1.05 : PY - 0.52,
           pitch: 0,
         };
         focusMesh = mesh;
+        focusedItemRef.current = data.item;
         targetTh = to.th;
         setHint(true);
         if (passing) passing.textContent = data.item.awardName;
@@ -577,68 +671,107 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         activePointer = event.pointerId;
         downX = event.clientX;
         downY = event.clientY;
-        downTh = targetTh;
+        downTh = currentViewTh();
         dragging = false;
       };
       const onPointerMove = (event: PointerEvent) => {
         if (mode === 'focus' && pill && !small()) {
           const hit = pick(event);
           const over = Boolean(hit && hit.object === focusMesh);
-          pill.style.opacity = over ? '1' : '0';
-          pill.style.left = `${event.clientX}px`;
-          pill.style.top = `${event.clientY}px`;
+          placePill(event.clientX, event.clientY, over);
         }
         if (event.pointerId !== activePointer) return;
         const dx = event.clientX - downX;
         const dy = event.clientY - downY;
-        if (!dragging && Math.hypot(dx, dy) < 6) return;
+        if (!dragging && Math.hypot(dx, dy) < 8) return;
         if (mode === 'focus') {
-          activePointer = -1;
-          stepBack();
+          dragging = true;
           return;
         }
         if (mode !== 'walk') return;
+        if (embedded && Math.abs(dy) > Math.abs(dx)) {
+          activePointer = -1;
+          root.classList.remove('is-grabbing');
+          dragging = false;
+          return;
+        }
+        if (!dragging) setManual(true);
         dragging = true;
         root.classList.add('is-grabbing');
-        const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
-        targetTh = downTh + delta * (small() ? 0.0042 : 0.0022);
+        const delta = embedded || Math.abs(dx) > Math.abs(dy) ? dx : dy;
+        targetTh = downTh + delta * (small() || embedded ? 0.0042 : 0.0022);
+        displayTh = targetTh;
       };
       const onPointerUp = (event: PointerEvent) => {
         if (event.pointerId !== activePointer) return;
         activePointer = -1;
         root.classList.remove('is-grabbing');
-        if (dragging || frozenRef.current || mode === 'intro' || mode === 'glide') {
+        if (frozenRef.current || mode === 'intro' || mode === 'glide') {
           dragging = false;
           return;
         }
-        const hit = pick(event);
         if (mode === 'focus') {
-          if (hit && hit.object === focusMesh) apiRef.current.open(hit.object.userData.item as StudentAchievement);
-          else if (hit) focusOn(hit.object as import('three').Mesh);
-          else stepBack();
+          const wasDrag = dragging;
+          dragging = false;
+          if (wasDrag) {
+            stepBack();
+            return;
+          }
+          const hit = pick(event);
+          if (hit && hit.object === focusMesh) {
+            apiRef.current.open(hit.object.userData.item as StudentAchievement);
+          } else if (hit) {
+            focusOn(hit.object as import('three').Mesh);
+          } else {
+            stepBack();
+          }
           return;
         }
+        if (dragging) {
+          dragging = false;
+          return;
+        }
+        setManual(true);
+        const hit = pick(event);
         if (hit) focusOn(hit.object as import('three').Mesh);
       };
       const onWheel = (event: WheelEvent) => {
         if (frozenRef.current) return;
+        const rawX = event.deltaMode === 1 ? event.deltaX * 33 : event.deltaX;
+        const rawY = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
+        if (embedded) {
+          if (Math.abs(rawY) >= Math.abs(rawX) && !event.shiftKey) return;
+          event.preventDefault();
+          setManual(true);
+          if (mode === 'focus') {
+            stepBack();
+            return;
+          }
+          if (mode !== 'walk') return;
+          const delta = Math.abs(rawX) > Math.abs(rawY) ? rawX : rawY;
+          targetTh += -delta * 0.0016;
+          return;
+        }
         event.preventDefault();
+        setManual(true);
         if (mode === 'focus') {
           stepBack();
           return;
         }
         if (mode !== 'walk') return;
-        const dy = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
-        targetTh += -dy * 0.0016;
+        targetTh += -rawY * 0.0016;
       };
       const nudge = (direction: number) => {
         if (frozenRef.current || mode === 'intro' || mode === 'glide') return;
+        setManual(true);
         if (mode === 'focus') {
           stepBack();
           return;
         }
         const back = walkOffset();
-        targetTh = (Math.round((targetTh - back) / STEP) - direction) * STEP + back;
+        const from = currentViewTh();
+        targetTh = (Math.round((from - back) / STEP) - direction) * STEP + back;
+        displayTh = targetTh;
       };
       const onKey = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
@@ -646,8 +779,8 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
           if (mode === 'focus') stepBack();
           return;
         }
-        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nudge(1);
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nudge(-1);
+        if (event.key === 'ArrowRight' || (!embedded && event.key === 'ArrowDown')) nudge(1);
+        if (event.key === 'ArrowLeft' || (!embedded && event.key === 'ArrowUp')) nudge(-1);
       };
 
       root.addEventListener('pointerdown', onPointerDown);
@@ -686,6 +819,11 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       resize();
       window.addEventListener('resize', resize);
       cleaners.push(() => window.removeEventListener('resize', resize));
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => resize());
+        ro.observe(root);
+        cleaners.push(() => ro.disconnect());
+      }
 
       const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
       const easeOutQuad = (t: number) => 1 - (1 - t) ** 2;
@@ -708,62 +846,89 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
         if (dead) return;
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        if (mode === 'intro') {
-          const t = introMs === 0 ? 1 : Math.min(1, (now - introStart) / introMs);
-          const k = easeOutExpo(t);
-          const walk = walkBase();
-          pose.th = mix(D + 0.16, D, k);
-          pose.r = mix(walk.r - 0.35, walk.r, k);
-          pose.yaw = walk.yaw;
-          pose.y = walk.y;
-          pose.pitch = walk.pitch;
-          if (t >= 1) mode = 'walk';
-        } else if (mode === 'glide') {
-          const t = glideMs === 0 ? 1 : Math.min(1, (now - glideStart) / glideMs);
-          pose.th = mix(glideFrom.th, glideTo.th, easeOutQuart(t));
-          pose.yaw = mix(glideFrom.yaw, glideTo.yaw, easeOutQuad(t));
-          pose.r = mix(glideFrom.r, glideTo.r, easeOutCubic(t));
-          pose.y = mix(glideFrom.y, glideTo.y, easeOutCubic(t));
-          pose.pitch = mix(glideFrom.pitch, glideTo.pitch, easeOutCubic(t));
-          if (t >= 1) {
-            pose.th = glideTo.th;
-            pose.yaw = glideTo.yaw;
-            pose.r = glideTo.r;
-            pose.y = glideTo.y;
-            pose.pitch = glideTo.pitch;
-            mode = glideNext;
-          }
-        } else if (mode === 'walk') {
-          const k = reduce ? 1 : 1 - Math.exp(-dt / 0.36);
-          pose.th += (targetTh - pose.th) * k;
-          const walk = walkBase();
-          pose.r = walk.r;
-          pose.yaw = walk.yaw;
-          pose.y = walk.y;
-          pose.pitch = walk.pitch;
-          if (passing) {
-            let best = 0;
-            let bestAbs = Infinity;
-            for (let index = 0; index < 36; index += 1) {
-              const delta = Math.atan2(Math.sin(index * STEP - pose.th), Math.cos(index * STEP - pose.th));
-              const distance = Math.abs(delta);
-              if (distance < bestAbs) {
-                bestAbs = distance;
-                best = index;
+        try {
+          if (mode === 'intro') {
+            const t = introMs === 0 ? 1 : Math.min(1, (now - introStart) / introMs);
+            const k = easeOutExpo(t);
+            const walk = walkBase();
+            pose.th = mix(D + 0.16, D, k);
+            pose.r = mix(walk.r - 0.35, walk.r, k);
+            pose.yaw = walk.yaw;
+            pose.y = walk.y;
+            pose.pitch = walk.pitch;
+            if (t >= 1) {
+              mode = 'walk';
+              displayTh = D;
+              motionTh = D;
+              targetTh = D;
+              motionMark = now;
+              motionPaused = false;
+              world.rotation.y = 0;
+              root.classList.remove('is-manual');
+            }
+          } else if (mode === 'glide') {
+            const t = glideMs === 0 ? 1 : Math.min(1, (now - glideStart) / glideMs);
+            pose.th = mix(glideFrom.th, glideTo.th, easeOutQuart(t));
+            pose.yaw = mix(glideFrom.yaw, glideTo.yaw, easeOutQuad(t));
+            pose.r = mix(glideFrom.r, glideTo.r, easeOutCubic(t));
+            pose.y = mix(glideFrom.y, glideTo.y, easeOutCubic(t));
+            pose.pitch = mix(glideFrom.pitch, glideTo.pitch, easeOutCubic(t));
+            if (t >= 1) {
+              pose.th = glideTo.th;
+              pose.yaw = glideTo.yaw;
+              pose.r = glideTo.r;
+              pose.y = glideTo.y;
+              pose.pitch = glideTo.pitch;
+              mode = glideNext;
+              if (glideNext === 'walk' && !motionPaused) {
+                motionTh = pose.th;
+                motionMark = now;
+                targetTh = pose.th;
               }
             }
-            passing.textContent = items[best % items.length].awardName;
+          } else if (mode === 'walk') {
+            if (!motionPaused && !frozenRef.current) {
+              displayTh = motionTh + ((now - motionMark) / 1000) * CRUISE;
+              targetTh = displayTh;
+            } else {
+              const k = reduce ? 1 : 1 - Math.exp(-dt / 0.22);
+              displayTh += (targetTh - displayTh) * k;
+            }
+            const walk = walkBase();
+            // Park the camera and spin the hall around it — clear, continuous motion.
+            pose.th = D;
+            pose.r = walk.r;
+            pose.yaw = walk.yaw;
+            pose.y = walk.y;
+            pose.pitch = walk.pitch;
+            world.rotation.y = D - displayTh;
+            if (passing) {
+              let best = 0;
+              let bestAbs = Infinity;
+              for (let index = 0; index < 36; index += 1) {
+                const delta = Math.atan2(Math.sin(index * STEP - displayTh), Math.cos(index * STEP - displayTh));
+                const distance = Math.abs(delta);
+                if (distance < bestAbs) {
+                  bestAbs = distance;
+                  best = index;
+                }
+              }
+              passing.textContent = items[best % items.length].awardName;
+            }
+          } else if (mode === 'focus') {
+            world.rotation.y = 0;
+            if (pill && small() && focusMesh) {
+              const box = projectMesh(focusMesh);
+              if (box) {
+                placePill(box.left + box.width / 2, box.top + box.height * 0.52, true);
+              }
+            }
           }
-        } else if (mode === 'focus' && pill && small() && focusMesh) {
-          const box = projectMesh(focusMesh);
-          if (box) {
-            pill.style.opacity = '1';
-            pill.style.left = `${box.left + box.width / 2}px`;
-            pill.style.top = `${box.top + box.height * 0.55}px`;
-          }
+          apply(pose);
+          if (renderer) renderer.render(scene, camera);
+        } catch {
+          /* keep the loop alive */
         }
-        apply(pose);
-        renderer.render(scene, camera);
         raf = requestAnimationFrame(loop);
       };
 
@@ -792,53 +957,74 @@ function HistoricHall({ items }: { items: StudentAchievement[] }) {
       dead = true;
       shutdown();
     };
-  }, [items]);
+  }, [items, embedded]);
 
   return (
     <div
       ref={rootRef}
-      className={`hall ${ready ? 'is-in' : ''} ${covered ? 'is-covered' : ''}`}
+      className={`hall${embedded ? ' is-embedded' : ''} ${ready ? 'is-in' : ''} ${covered ? 'is-covered' : ''}`}
       dir="rtl"
     >
       <style>{HALL_CSS}</style>
       <canvas ref={canvasRef} className="hall-canvas" />
       <div className="hall-veil" />
       <div className="hall-ui">
-        <Link href="/discover" className="hall-back">
-          العودة إلى اكتشف
-        </Link>
+        {!embedded ? (
+          <Link href="/discover" className="hall-back">
+            العودة إلى اكتشف
+          </Link>
+        ) : null}
         <div className="hall-arrows">
           <button type="button" data-prev aria-label="الإنجاز السابق">→</button>
           <button type="button" data-next aria-label="الإنجاز التالي">←</button>
         </div>
         <div className="hall-hint">
-          <p><span className="rise" style={{ animationDelay: '250ms' }}><span data-hint-a>مرّر أو اسحب للتنقّل داخل الرواق</span></span></p>
-          <p><span className="rise" style={{ animationDelay: '310ms' }}><span data-hint-b>اختر إنجازاً للاقتراب منه</span></span></p>
+          <p><span className="rise" style={{ animationDelay: '250ms' }}><span data-hint-a>{embedded ? '' : 'مرّر أو اسحب للتنقّل داخل الرواق'}</span></span></p>
+          <p><span className="rise" style={{ animationDelay: '310ms' }}><span data-hint-b>{embedded ? '' : 'اختر إنجازاً للاقتراب منه'}</span></span></p>
         </div>
-        <div className="hall-toggle">
-          <button type="button" className={listOpen ? '' : 'is-on'} onClick={() => { setListOpen(false); setPanel(null); }}>الرواق</button>
-          <button type="button" className={listOpen ? 'is-on' : ''} onClick={() => setListOpen(true)}>السجل</button>
-        </div>
+        {!embedded ? (
+          <div className="hall-toggle">
+            <button type="button" className={listOpen ? '' : 'is-on'} onClick={() => { setListOpen(false); setPanel(null); }}>الرواق</button>
+            <button type="button" className={listOpen ? 'is-on' : ''} onClick={() => setListOpen(true)}>السجل</button>
+          </div>
+        ) : null}
         <div className="hall-caption">
           <p className="hall-kicker"><span className="rise" style={{ animationDelay: '370ms' }}><span>عرض الإنجاز الحالي</span></span></p>
-          <h1 className="hall-title"><span className="rise" style={{ animationDelay: '430ms' }}><span>رواق الإنجازات</span></span></h1>
+          {embedded ? (
+            <p className="hall-title hall-title-embed"><span className="rise" style={{ animationDelay: '430ms' }}><span>رواق الإنجازات</span></span></p>
+          ) : (
+            <h1 className="hall-title"><span className="rise" style={{ animationDelay: '430ms' }}><span>رواق الإنجازات</span></span></h1>
+          )}
           <p className="hall-passing" data-passing />
-          <button type="button" className="hall-enter" onClick={() => setListOpen(true)}>
-            <span className="rise" style={{ animationDelay: '490ms' }}><span>عرض السجل الكامل ←</span></span>
-          </button>
+          {!embedded ? (
+            <button type="button" className="hall-enter" onClick={() => setListOpen(true)}>
+              <span className="rise" style={{ animationDelay: '490ms' }}><span>عرض السجل الكامل ←</span></span>
+            </button>
+          ) : null}
         </div>
       </div>
-      <div className="hall-pill" data-pill>عرض التفاصيل</div>
+      <button
+        type="button"
+        className="hall-pill"
+        data-pill
+        aria-label="عرض التفاصيل"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          const item = focusedItemRef.current;
+          if (item) setPanel(item);
+        }}
+      >
+        عرض التفاصيل
+      </button>
       {panel ? (
         <Plaque
           item={panel}
           onClose={() => setPanel(null)}
           project={() => projectRef.current?.() || null}
-          onPick={(item) => setPanel(item)}
-          others={items.filter((item) => item.id !== panel.id).slice(0, 3)}
         />
       ) : null}
-      {listOpen ? (
+      {!embedded && listOpen ? (
         <section className="hall-list" aria-label="سجل الإنجازات">
           <div className="hall-list-bar">
             <button type="button" className="hall-list-back" onClick={() => setListOpen(false)}>
@@ -868,14 +1054,10 @@ function Plaque({
   item,
   onClose,
   project,
-  onPick,
-  others,
 }: {
   item: StudentAchievement;
   onClose: () => void;
   project: () => { left: number; top: number; width: number; height: number } | null;
-  onPick: (item: StudentAchievement) => void;
-  others: StudentAchievement[];
 }) {
   const titleId = useId();
   const photoRef = useRef<HTMLImageElement>(null);
@@ -1001,16 +1183,6 @@ function Plaque({
           <p data-reveal="meta" className="hall-meta from-down" style={{ animationDelay: '180ms' }}>
             {when ? `${when} · ` : ''}{ORG}
           </p>
-          {others.length > 0 ? (
-            <div data-reveal="more" className="hall-more from-down" style={{ animationDelay: '220ms' }}>
-              <p>إنجازات أخرى</p>
-              <div>
-                {others.map((other) => (
-                  <button key={other.id} type="button" onClick={() => onPick(other)}>{other.awardName}</button>
-                ))}
-              </div>
-            </div>
-          ) : null}
         </div>
       </div>
     </div>
@@ -1028,6 +1200,14 @@ const HALL_CSS = `
   font-size: 1.15rem;
   font-weight: 700;
 }
+.hall-wait.is-embedded {
+  width: min(100%, 42rem);
+  height: min(82dvh, 54rem);
+  min-height: 32rem;
+  margin-inline: auto;
+  border-radius: 1.35rem;
+  border: 1px solid rgba(245,208,97,.28);
+}
 .hall {
   position: fixed;
   z-index: 30;
@@ -1044,6 +1224,38 @@ const HALL_CSS = `
   touch-action: none;
   cursor: grab;
   user-select: none;
+}
+.hall.is-embedded {
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  top: auto;
+  right: auto;
+  left: auto;
+  bottom: auto;
+  width: min(100%, 42rem);
+  height: min(82dvh, 54rem);
+  min-height: 32rem;
+  margin-inline: auto;
+  border-radius: 1.35rem;
+  border: 1px solid rgba(245,208,97,.28);
+  box-shadow: 0 28px 60px rgba(0,0,0,.35);
+  touch-action: pan-y;
+  --u: 1px;
+}
+@media (min-width: 768px) {
+  .hall.is-embedded,
+  .hall-wait.is-embedded {
+    width: min(94vw, 48rem);
+    height: min(84dvh, 58rem);
+  }
+}
+@media (min-width: 1024px) {
+  .hall.is-embedded,
+  .hall-wait.is-embedded {
+    width: min(72vw, 52rem);
+    height: min(86dvh, 62rem);
+  }
 }
 .hall.is-grabbing { cursor: grabbing; }
 .hall-canvas { width: 100%; height: 100%; display: block; }
@@ -1090,6 +1302,17 @@ const HALL_CSS = `
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--u));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity .28s ease, transform .28s ease, visibility .28s ease;
+}
+.hall.is-manual .hall-arrows {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
 }
 .hall-arrows button, .hall-toggle button, .hall-enter, .hall-close, .hall-card, .hall-more button, .hall-list-back {
   border: 0;
@@ -1198,14 +1421,44 @@ const HALL_CSS = `
   transform: translate(-50%, -50%);
   opacity: 0;
   pointer-events: none;
+  border: 0;
   background: #f5d061;
   color: #140308;
   border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 12px;
+  padding: 5px 10px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: .04em;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(0,0,0,.28);
   transition: opacity .12s linear;
+  cursor: pointer;
+}
+.hall-pill.is-on { pointer-events: auto; }
+.hall.is-embedded .hall-pill {
+  position: absolute;
+  padding: 4px 9px;
+  font-size: 10px;
+}
+.hall.is-embedded .hall-title-embed {
+  margin: 0;
+  font-size: clamp(1.7rem, 4.2vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.25;
+  color: #fff;
+}
+.hall.is-embedded .hall-arrows {
+  top: auto;
+  bottom: 20px;
+  right: 14px;
+  flex-direction: row;
+}
+.hall.is-embedded .hall-hint { display: none; }
+.hall.is-embedded .hall-caption {
+  left: 18px;
+  right: 18px;
+  bottom: 88px;
+  max-width: none;
 }
 .hall-overlay {
   position: absolute;
@@ -1342,7 +1595,9 @@ const HALL_CSS = `
   background: linear-gradient(180deg, #140308, #3a020c);
   color: #fff6d6;
   padding: calc(24 * var(--u)) calc(28 * var(--u)) calc(48 * var(--u));
+  scrollbar-width: none;
 }
+.hall-list::-webkit-scrollbar { display: none; }
 .hall-list-bar {
   display: flex;
   flex-wrap: wrap;

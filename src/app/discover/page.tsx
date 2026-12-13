@@ -8,8 +8,9 @@ import { CLUB_GOALS, CLUB_MISSION, CLUB_VISION } from '../lib/clubIdentity';
 import { ClubIcon } from '../components/icons';
 import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
-import AchievementGallery, { type StudentAchievement } from '../components/AchievementGallery';
+import { type StudentAchievement } from '../components/AchievementGallery';
 import DiscoverSummaryCarousel from '../components/DiscoverSummaryCarousel';
+import HallExperience from '../components/HallExperience';
 
 const DEFAULT_PASSION_SLIDES = [
   {
@@ -330,8 +331,21 @@ export default function DiscoverPage() {
     <main className="min-h-screen bg-slate-50 text-slate-800 selection:bg-[#630517] selection:text-[#F5D061]" dir="rtl">
       <DiscoverSummaryCarousel />
 
-      <section className="relative overflow-hidden border-b border-[#F5D061]/25 bg-gradient-to-b from-[#140308] via-[#3a020c] to-[#630517] text-[#FFF6D6]">
-        <AchievementGallery items={studentAchievements} embedded />
+      <section
+        id="discover-hall"
+        className="relative overflow-hidden border-b border-[#F5D061]/25 bg-gradient-to-b from-[#140308] via-[#3a020c] to-[#630517] px-3 py-10 text-[#FFF6D6] sm:px-6 sm:py-14 md:px-8 scroll-mt-24"
+      >
+        <div className="relative mx-auto mb-6 max-w-3xl text-center md:mb-8">
+          <p className="text-xs font-bold tracking-[0.18em] text-[#F5D061]">نادي التمريض</p>
+          <h2 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl md:text-5xl">رواق الإنجازات</h2>
+          {studentAchievements.length > 0 ? (
+            <p className="mt-3 text-xs font-bold text-[#F5D061]/90">
+              {studentAchievements.length}{' '}
+              {studentAchievements.length === 1 ? 'إنجاز موثّق' : 'إنجازات موثّقة'}
+            </p>
+          ) : null}
+        </div>
+        <HallExperience embedded items={studentAchievements} />
       </section>
 
       <section id="discover-about" className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto overflow-hidden scroll-mt-24">

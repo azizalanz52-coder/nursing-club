@@ -34,8 +34,8 @@ const SLIDES: Slide[] = [
       'مع بيان المشاركين وتفاصيل كل إنجاز',
     ],
     color: '#3a020c',
-    href: '/hall',
-    cta: 'الدخول إلى الرواق',
+    href: '#discover-hall',
+    cta: 'استعرض الرواق',
   },
   {
     id: 'events',
