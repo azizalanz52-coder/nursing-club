@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 type Slide = {
   id: string;
@@ -227,8 +227,12 @@ export default function DiscoverSummaryCarousel() {
     };
   }, []);
 
-  const onPointerDown = (event: React.PointerEvent) => {
+  const isInteractive = (target: EventTarget | null) =>
+    target instanceof Element && !!target.closest('a, button, input, textarea, select, label');
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if (isInteractive(event.target)) return;
     if (animRef.current) {
       animRef.current = null;
       cancelAnimationFrame(rafRef.current);
@@ -242,10 +246,10 @@ export default function DiscoverSummaryCarousel() {
       active: false,
       trail: [{ t: performance.now(), x: event.clientX }],
     };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const onPointerMove = (event: React.PointerEvent) => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
@@ -259,7 +263,7 @@ export default function DiscoverSummaryCarousel() {
     redraw(drag.startPos + dx / stepPx);
   };
 
-  const onPointerUp = (event: React.PointerEvent) => {
+  const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
@@ -309,6 +313,7 @@ export default function DiscoverSummaryCarousel() {
   };
 
   const geo = layout();
+  const activeIndex = Math.round(pos);
 
   return (
     <section
@@ -318,6 +323,10 @@ export default function DiscoverSummaryCarousel() {
       aria-roledescription="carousel"
       aria-label="ملخص نصي لصفحة اكتشف النادي"
       dir="rtl"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <style>{DS_CSS}</style>
       <div className="ds-glow" aria-hidden="true" />
@@ -327,9 +336,9 @@ export default function DiscoverSummaryCarousel() {
       </h1>
       <p className="sr-only">اكتشف نادي التمريض</p>
 
-      <div className="ds-stage" aria-hidden="true">
+      <div className="ds-stage">
         {[-1, 0, 1, 2].map((offset) => {
-          const i = Math.round(pos) + offset;
+          const i = activeIndex + offset;
           const slide = SLIDES[((i % n) + n) % n];
           const o = i - pos;
           const amount = Math.min(1, Math.abs(o));
@@ -337,18 +346,19 @@ export default function DiscoverSummaryCarousel() {
           const x = o * geo.step;
           const blur = 4.8 * amount;
           const y = amount * 34;
-          const centered = amount < 0.2;
+          const active = i === activeIndex;
           return (
             <article
               key={`${slide.id}-${i}`}
-              className="ds-card"
+              className={`ds-card${active ? ' is-active' : ''}`}
+              aria-hidden={!active}
               style={{
                 width: geo.width,
                 transform: `translate3d(calc(-50% + ${x}px), calc(-50% + ${y}px), 0) scale(${scale})`,
                 filter: blur > 0.08 ? `blur(${blur}px)` : 'none',
                 opacity: amount > 1.35 ? 0 : 1 - amount * 0.18,
                 zIndex: Math.round(20 - amount * 10),
-                pointerEvents: centered ? 'auto' : 'none',
+                pointerEvents: active ? 'auto' : 'none',
               }}
             >
               <p className="ds-kicker">{slide.id === 'welcome' ? 'استكشف عالمنا' : 'ملخّص الصفحة'}</p>
@@ -358,8 +368,8 @@ export default function DiscoverSummaryCarousel() {
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-              {centered ? (
-                <a className="ds-cta" href={slide.href} onClick={(event) => event.stopPropagation()}>
+              {active ? (
+                <a className="ds-cta" href={slide.href}>
                   {slide.cta}
                 </a>
               ) : null}
@@ -367,15 +377,6 @@ export default function DiscoverSummaryCarousel() {
           );
         })}
       </div>
-
-      <div
-        className="ds-drag"
-        aria-hidden="true"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      />
 
       <button type="button" className="ds-arrow ds-prev" aria-label="الملخص السابق" onClick={() => step(-1)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h13.4M9 2.4 14.6 8 9 13.6" /></svg>
@@ -398,7 +399,11 @@ const DS_CSS = `
   overflow: hidden;
   color: #fff6d6;
   background-color: #630517;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
 }
+.ds-hero:active { cursor: grabbing; }
 .ds-hero.is-pending .ds-word,
 .ds-hero.is-pending .ds-stage,
 .ds-hero.is-pending .ds-arrow { opacity: 0; }
@@ -468,7 +473,9 @@ const DS_CSS = `
   text-align: center;
   will-change: transform, filter;
   color: #3a020c;
+  cursor: default;
 }
+.ds-card.is-active { pointer-events: auto; }
 .ds-kicker {
   margin: 0;
   color: #8a6230;
@@ -511,16 +518,8 @@ const DS_CSS = `
   font-size: .9rem;
   font-weight: 900;
   pointer-events: auto;
+  cursor: pointer;
 }
-.ds-drag {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  touch-action: pan-y;
-  cursor: grab;
-  user-select: none;
-}
-.ds-drag:active { cursor: grabbing; }
 .ds-arrow {
   position: absolute;
   z-index: 5;

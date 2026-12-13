@@ -123,10 +123,11 @@ export default function DiscoverPage() {
   const [clubEvents, setClubEvents] = useState<Array<{ id: string; title: string; description?: string; date?: string; poster?: string }>>([]);
   const [partners, setPartners] = useState<PartnerItem[]>(DEFAULT_PARTNERS);
   const [studentAchievements, setStudentAchievements] = useState<StudentAchievement[]>([]);
-  const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<(typeof DEFAULT_DISCOVER_EVENTS)[number] | null>(null);
   const [copiedCode, setCopiedCode] = useState('');
 
   useEffect(() => {
+    if (passionSlides.length < 2) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % passionSlides.length);
     }, 4500);
@@ -155,7 +156,7 @@ export default function DiscoverPage() {
         image: String(data.image || '/header-banner.png'),
         quote: String(data.quote || ''),
       }),
-    }).then((rows) => applyIfReady(rows, setPassionSlides)).catch((err) => console.error(err));
+    }).then((rows) => applyIfReady(rows, setPassionSlides)).catch(() => {});
 
     void loadCloudCollection<(typeof DEFAULT_DISCOVER_EVENTS)[number]>(db, 'site_discover_events', {
       mapDoc: (id, data) => ({
@@ -165,17 +166,17 @@ export default function DiscoverPage() {
         description: String(data.description || ''),
         images: Array.isArray(data.images) && data.images.length ? (data.images as string[]) : ['/header-banner.png'],
       }),
-    }).then((rows) => applyIfReady(rows, setDiscoverEvents)).catch((err) => console.error(err));
+    }).then((rows) => applyIfReady(rows, setDiscoverEvents)).catch(() => {});
 
     void loadCloudCollection<PartnerItem>(db, 'site_partners')
       .then((rows) => applyIfReady(rows, setPartners))
-      .catch((err) => console.error(err));
+      .catch(() => {});
 
     void loadCloudCollection<StudentAchievement>(db, 'student_achievements')
       .then((rows) => {
         if (!cancelled) setStudentAchievements(rows);
       })
-      .catch((err) => console.error(err));
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -188,7 +189,7 @@ export default function DiscoverPage() {
       mapDoc: (id, data) => mapDiscoverGalleryFile(id, data),
     }).then((rows) => {
       if (!cancelled) setGalleryFiles([...rows].sort((a, b) => b.createdAt - a.createdAt));
-    }).catch((err) => console.error(err));
+    }).catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -207,8 +208,7 @@ export default function DiscoverPage() {
           poster: String(row.poster || ''),
         })).filter((event) => event.title));
       })
-      .catch((err) => {
-        console.error(err);
+      .catch(() => {
         if (!cancelled) setClubEvents([]);
       });
     return () => {
@@ -216,7 +216,8 @@ export default function DiscoverPage() {
     };
   }, []);
 
-  const activeSlide = passionSlides[currentSlide] || passionSlides[0];
+  const slideCount = Math.max(passionSlides.length, 1);
+  const activeSlide = passionSlides[currentSlide % slideCount] || passionSlides[0];
 
   const getCategoryPriority = (category: string = '') => {
     const cat = category.trim();
@@ -243,9 +244,7 @@ export default function DiscoverPage() {
       await navigator.clipboard.writeText(code);
       setCopiedCode(code);
       window.setTimeout(() => setCopiedCode(''), 1600);
-    } catch (err) {
-      console.error(err);
-    }
+    } catch {}
   };
 
   const renderPartnerCard = (partner: PartnerItem, delay = 0) => {
@@ -406,6 +405,8 @@ export default function DiscoverPage() {
                     {passionSlides.map((_, idx) => (
                       <button
                         key={idx}
+                        type="button"
+                        aria-label={`شريحة الشغف ${idx + 1}`}
                         onClick={() => setCurrentSlide(idx)}
                         className={`h-2 rounded-full transition-all cursor-pointer ${currentSlide === idx ? 'w-8 bg-[#F5D061]' : 'w-2 bg-white/40'}`}
                       />
@@ -466,9 +467,10 @@ export default function DiscoverPage() {
               const coverImage = photos[0] || (event.images && event.images[0]) || '/header-banner.png';
               return (
                 <Reveal key={event.id} delay={index * 90}>
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setSelectedEvent(event)}
-                    className="group relative h-80 rounded-3xl overflow-hidden border border-slate-200 bg-slate-950 shadow-md transition-all duration-300 hover:shadow-2xl hover:scale-[1.02] cursor-pointer"
+                    className="group relative h-80 w-full rounded-3xl overflow-hidden border border-slate-200 bg-slate-950 shadow-md transition-all duration-300 hover:shadow-2xl hover:scale-[1.02] cursor-pointer text-right"
                   >
                     <div className="absolute inset-0">
                       <img
@@ -491,7 +493,7 @@ export default function DiscoverPage() {
                       <h4 className="text-xl font-black text-white leading-tight drop-shadow-md">{event.title}</h4>
                       <p className="text-xs text-amber-50/90 font-medium line-clamp-1 drop-shadow">{event.description}</p>
                     </div>
-                  </div>
+                  </button>
                 </Reveal>
               );
             })}
@@ -512,6 +514,8 @@ export default function DiscoverPage() {
                 <h3 className="text-xl sm:text-2xl font-black text-white">{selectedEvent.title}</h3>
               </div>
               <button
+                type="button"
+                aria-label="إغلاق المعرض"
                 onClick={() => setSelectedEvent(null)}
                 className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-black flex items-center justify-center transition-all cursor-pointer text-lg"
               >
@@ -527,7 +531,7 @@ export default function DiscoverPage() {
               <div>
                 <h4 className="font-extrabold text-slate-900 text-lg mb-4">معرض الصور ({shownPhotos.length} صورة)</h4>
                 <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
-                  {shownPhotos.map((img: string, idx: number) => {
+                  {shownPhotos.map((img, idx) => {
                     const isVideo = img.startsWith('data:video') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(img);
                     return (
                       <figure key={`${img}-${idx}`} className="relative mb-4 break-inside-avoid">
@@ -556,6 +560,7 @@ export default function DiscoverPage() {
 
             <div className="p-4 bg-slate-100 border-t border-slate-200 text-center">
               <button
+                type="button"
                 onClick={() => setSelectedEvent(null)}
                 className="px-6 py-2.5 rounded-xl bg-[#630517] text-[#F5D061] font-black text-xs shadow hover:brightness-110 cursor-pointer"
               >
@@ -597,7 +602,6 @@ export default function DiscoverPage() {
               <div className="space-y-4">
                 <Reveal>
                   <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 border border-slate-300 text-slate-800 text-xs font-black shadow-sm">
-                    <span>🥈</span>
                     <span>الرعاة الفضيون</span>
                   </div>
                 </Reveal>
@@ -611,7 +615,6 @@ export default function DiscoverPage() {
               <div className="space-y-4">
                 <Reveal>
                   <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-900/10 border border-amber-900/20 text-amber-950 text-xs font-black shadow-sm">
-                    <span>🥉</span>
                     <span>الرعاة البرونزيون والشركاء</span>
                   </div>
                 </Reveal>
