@@ -9,6 +9,7 @@ import { ClubIcon } from '../components/icons';
 import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
 import AchievementGallery, { type StudentAchievement } from '../components/AchievementGallery';
+import DiscoverSummaryCarousel from '../components/DiscoverSummaryCarousel';
 
 const DEFAULT_PASSION_SLIDES = [
   {
@@ -328,37 +329,13 @@ export default function DiscoverPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800 selection:bg-[#630517] selection:text-[#F5D061]" dir="rtl">
-      <div className="py-14 bg-white border-b border-slate-200 text-center px-4 shadow-sm overflow-hidden">
-        <Reveal>
-          <span className="inline-block px-4 py-1.5 rounded-full bg-[#630517]/10 border border-[#630517]/20 text-[#630517] text-xs font-extrabold tracking-widest uppercase mb-3">
-            استكشف عالمنا
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-black text-slate-900">عن نادي التمريض</h1>
-          <p className="text-slate-600 text-sm sm:text-base mt-2">الرؤية، الرسالة، الأهداف، والأنشطة تحت مظلة كلية التمريض</p>
-        </Reveal>
-      </div>
+      <DiscoverSummaryCarousel />
 
-      <section className="py-12 bg-[#630517] text-white border-b border-[#F5D061]/20 shadow-md overflow-hidden">
-        <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-          {[
-            { value: '200+', label: 'عضو' },
-            { value: '15+', label: 'فعالية سنوية' },
-            { value: '«بصمة»', label: 'نبض يلامس القلوب أو عطاء بلا حدود' },
-            { value: '2+', label: 'سنوات من العطاء' },
-          ].map((stat, index) => (
-            <Reveal key={stat.label} delay={index * 90}>
-              <div className="space-y-2">
-                <h3 className="text-4xl sm:text-5xl font-black text-[#F5D061]">{stat.value}</h3>
-                <p className="text-amber-50/90 text-sm sm:text-base font-bold">{stat.label}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+      <section className="relative overflow-hidden border-b border-[#F5D061]/25 bg-gradient-to-b from-[#140308] via-[#3a020c] to-[#630517] text-[#FFF6D6]">
+        <AchievementGallery items={studentAchievements} embedded />
       </section>
 
-      <AchievementGallery items={studentAchievements} />
-
-      <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto overflow-hidden">
+      <section id="discover-about" className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto overflow-hidden scroll-mt-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="space-y-6 text-right">
             <Reveal>
@@ -471,7 +448,7 @@ export default function DiscoverPage() {
         </div>
       </section>
 
-      <section className="py-20 bg-slate-100/70 border-t border-slate-200 overflow-hidden">
+      <section id="discover-events" className="py-20 bg-slate-100/70 border-t border-slate-200 overflow-hidden scroll-mt-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-16 space-y-4">
             <span className="inline-block px-4 py-1.5 rounded-full bg-[#630517]/10 border border-[#630517]/20 text-[#630517] text-xs font-extrabold tracking-widest uppercase">
@@ -590,7 +567,7 @@ export default function DiscoverPage() {
         );
       })()}
 
-      <section className="py-16 border-t border-slate-200 bg-white overflow-hidden">
+      <section id="discover-sponsors" className="py-16 border-t border-slate-200 bg-white overflow-hidden scroll-mt-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-12">
           <Reveal className="space-y-3">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
