@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { db } from '../lib/firebase';
 import { loadCloudCollection, peekCloudCollection } from '../lib/cloudCache';
-import { ClubIcon } from '../components/icons';
 import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
 import { type StudentAchievement } from '../components/AchievementGallery';
 import DiscoverSummaryCarousel from '../components/DiscoverSummaryCarousel';
 import DiscoverIdentity from '../components/DiscoverIdentity';
+import DiscoverPartners from '../components/DiscoverPartners';
 import HallExperience from '../components/HallExperience';
 
 const DEFAULT_PASSION_SLIDES = [
@@ -125,7 +125,6 @@ export default function DiscoverPage() {
   const [partners, setPartners] = useState<PartnerItem[]>(DEFAULT_PARTNERS);
   const [studentAchievements, setStudentAchievements] = useState<StudentAchievement[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<(typeof DEFAULT_DISCOVER_EVENTS)[number] | null>(null);
-  const [copiedCode, setCopiedCode] = useState('');
 
   useEffect(() => {
     if (passionSlides.length < 2) return;
@@ -134,6 +133,15 @@ export default function DiscoverPage() {
     }, 4500);
     return () => clearInterval(timer);
   }, [passionSlides.length]);
+
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (!hash) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,95 +245,6 @@ export default function DiscoverPage() {
   const silverPartners = sortedPartners.filter((p) => getCategoryPriority(p.category) === 3);
   const bronzeAndOthers = sortedPartners.filter((p) => getCategoryPriority(p.category) >= 4);
   const galleryAlbums = visibleGalleryAlbums(discoverEvents, clubEvents, galleryFiles);
-
-  const copyOfferCode = async (code: string, event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      window.setTimeout(() => setCopiedCode(''), 1600);
-    } catch {}
-  };
-
-  const renderPartnerCard = (partner: PartnerItem, delay = 0) => {
-    const isGoldOrStrategic = partner.category?.includes('ذهبي') || partner.category?.includes('إستراتيجي') || partner.category?.includes('استراتيجي') || partner.category?.includes('ماسي');
-    const isSilver = partner.category?.includes('فضي');
-    const isBronze = partner.category?.includes('برونزي');
-    const offerType = String(partner.offerType || '').trim();
-    const offerCode = String(partner.offerCode || '').trim();
-
-    const badgeColorClass = isGoldOrStrategic
-      ? 'text-amber-700 font-black'
-      : isSilver
-      ? 'text-slate-600 font-extrabold'
-      : isBronze
-      ? 'text-amber-900 font-bold'
-      : 'text-[#630517] font-bold';
-
-    const partnerContent = (
-      <div
-        className={`relative p-6 rounded-[1.75rem] border shadow-md flex flex-col items-center justify-between w-64 min-h-64 overflow-hidden space-y-3 group cursor-pointer ${
-          isGoldOrStrategic
-            ? 'discover-shine border-amber-300 bg-gradient-to-b from-amber-50 to-white shadow-amber-200/70'
-            : 'bg-white border-slate-200'
-        }`}
-      >
-        <div className="w-24 h-24 bg-white rounded-2xl p-2.5 shadow-inner flex items-center justify-center overflow-hidden border border-slate-100">
-          <img
-            src={partner.logo && partner.logo.trim() !== '' ? partner.logo : '/logo.png'}
-            alt={partner.name}
-            className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/logo.png';
-            }}
-          />
-        </div>
-        <div className="space-y-1">
-          <h4 className="font-extrabold text-slate-900 text-sm truncate max-w-[200px]">{partner.name}</h4>
-          <span className={`text-xs ${badgeColorClass}`}>{partner.category || 'شريك إستراتيجي'}</span>
-        </div>
-        {(offerType || offerCode) && (
-          <div className="w-full space-y-1.5 pt-1 border-t border-slate-100">
-            {offerType && (
-              <p className="text-[11px] font-black text-[#630517] bg-[#630517]/10 rounded-xl px-2.5 py-1.5">
-                {offerType}
-              </p>
-            )}
-            {offerCode && (
-              <button
-                type="button"
-                onClick={(event) => copyOfferCode(offerCode, event)}
-                className="w-full text-[11px] font-mono font-black tracking-wide bg-slate-900 text-[#F5D061] rounded-xl px-2.5 py-1.5 cursor-pointer hover:brightness-110"
-                dir="ltr"
-                title="نسخ الكود"
-              >
-                {copiedCode === offerCode ? 'تم النسخ' : offerCode}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    );
-
-    return (
-      <Reveal key={partner.id || partner.name} delay={delay}>
-        {partner.websiteUrl ? (
-          <a
-            href={partner.websiteUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block"
-            title={`زيارة صفحة أو موقع ${partner.name}`}
-          >
-            {partnerContent}
-          </a>
-        ) : (
-          <div>{partnerContent}</div>
-        )}
-      </Reveal>
-    );
-  };
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800 selection:bg-[#630517] selection:text-[#F5D061]" dir="rtl">
@@ -478,70 +397,11 @@ export default function DiscoverPage() {
         );
       })()}
 
-      <section id="discover-sponsors" className="py-16 border-t border-slate-200 bg-white overflow-hidden scroll-mt-24">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-12">
-          <Reveal className="space-y-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              شركاء النجاح والرعاة
-            </h2>
-            <p className="text-slate-600 text-sm font-medium">
-              نعتز بشراكاتنا الدائمة لدعم فعاليات وأنشطة نادي التمريض
-            </p>
-          </Reveal>
-
-          <div className="space-y-12">
-            {goldAndStrategic.length > 0 && (
-              <div className="space-y-4">
-                <Reveal>
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black shadow-sm">
-                    <ClubIcon name="crown" size={13} />
-                    <span>الرعاة الذهبيون والشركاء الاستراتيجيون</span>
-                  </div>
-                </Reveal>
-                <div className="flex flex-wrap items-stretch justify-center gap-6 sm:gap-8">
-                  {goldAndStrategic.map((partner, index) => renderPartnerCard(partner, index * 90))}
-                </div>
-              </div>
-            )}
-
-            {silverPartners.length > 0 && (
-              <div className="space-y-4">
-                <Reveal>
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 border border-slate-300 text-slate-800 text-xs font-black shadow-sm">
-                    <span>الرعاة الفضيون</span>
-                  </div>
-                </Reveal>
-                <div className="flex flex-wrap items-stretch justify-center gap-6 sm:gap-8">
-                  {silverPartners.map((partner, index) => renderPartnerCard(partner, index * 90))}
-                </div>
-              </div>
-            )}
-
-            {bronzeAndOthers.length > 0 && (
-              <div className="space-y-4">
-                <Reveal>
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-900/10 border border-amber-900/20 text-amber-950 text-xs font-black shadow-sm">
-                    <span>الرعاة البرونزيون والشركاء</span>
-                  </div>
-                </Reveal>
-                <div className="flex flex-wrap items-stretch justify-center gap-6 sm:gap-8">
-                  {bronzeAndOthers.map((partner, index) => renderPartnerCard(partner, index * 90))}
-                </div>
-              </div>
-            )}
-
-            {goldAndStrategic.length === 0 && silverPartners.length === 0 && bronzeAndOthers.length === 0 && (
-              sortedPartners.length > 0 ? (
-                <div className="flex flex-wrap items-stretch justify-center gap-6 sm:gap-8">
-                  {sortedPartners.map((partner, index) => renderPartnerCard(partner, index * 90))}
-                </div>
-              ) : (
-                <p className="text-sm text-slate-500 font-medium">تظهر هنا شعارات الشركاء فور إضافتها من لوحة التحكم.</p>
-              )
-            )}
-          </div>
-        </div>
-      </section>
+      <DiscoverPartners
+        gold={goldAndStrategic}
+        silver={silverPartners}
+        bronze={bronzeAndOthers.length ? bronzeAndOthers : (goldAndStrategic.length || silverPartners.length ? [] : sortedPartners)}
+      />
 
       <div className="py-12 text-center bg-slate-50 border-t border-slate-200">
         <Link
