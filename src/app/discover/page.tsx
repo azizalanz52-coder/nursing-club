@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { db } from '../lib/firebase';
 import { loadCloudCollection, peekCloudCollection } from '../lib/cloudCache';
-import { CLUB_GOALS, CLUB_MISSION, CLUB_VISION } from '../lib/clubIdentity';
 import { ClubIcon } from '../components/icons';
 import { DISCOVER_GALLERY_FILES_COL, eventGalleryUrls, mapDiscoverGalleryFile, visibleGalleryAlbums, type DiscoverGalleryFile } from '../lib/discoverGallery';
 import GalleryPhoto from '../components/GalleryPhoto';
 import { type StudentAchievement } from '../components/AchievementGallery';
 import DiscoverSummaryCarousel from '../components/DiscoverSummaryCarousel';
+import DiscoverIdentity from '../components/DiscoverIdentity';
 import HallExperience from '../components/HallExperience';
 
 const DEFAULT_PASSION_SLIDES = [
@@ -331,6 +331,13 @@ export default function DiscoverPage() {
     <main className="min-h-screen bg-slate-50 text-slate-800 selection:bg-[#630517] selection:text-[#F5D061]" dir="rtl">
       <DiscoverSummaryCarousel />
 
+      <DiscoverIdentity
+        activeSlide={activeSlide}
+        passionSlides={passionSlides}
+        currentSlide={currentSlide}
+        setCurrentSlide={setCurrentSlide}
+      />
+
       <section
         id="discover-hall"
         className="relative overflow-hidden border-b border-[#F5D061]/25 bg-gradient-to-b from-[#140308] via-[#3a020c] to-[#630517] px-3 py-10 text-[#FFF6D6] sm:px-6 sm:py-14 md:px-8 scroll-mt-24"
@@ -346,121 +353,6 @@ export default function DiscoverPage() {
           ) : null}
         </div>
         <HallExperience embedded items={studentAchievements} />
-      </section>
-
-      <section id="discover-about" className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto overflow-hidden scroll-mt-24">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6 text-right">
-            <Reveal>
-              <span className="inline-block px-4 py-1.5 rounded-full bg-[#630517]/10 border border-[#630517]/20 text-[#630517] text-xs font-extrabold tracking-widest uppercase">
-                من نحن
-              </span>
-            </Reveal>
-            <Reveal delay={80}>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight">
-                ناديٌ ينظر إلى الغد، لا يكتفي بلحظة النشاط
-              </h2>
-            </Reveal>
-            <Reveal delay={160}>
-              <p className="text-slate-600 leading-relaxed text-[15px] font-medium">
-                نحن المظلة الطلابية الرسمية لتخصص التمريض في جامعة حفر الباطن. لا نقدم فعالية وتنتهي؛ نُعدّ طالباً يحمل المهنة أمانة، ويرى في كليته بيتاً علمياً يستحق أن يُمثَّل بأحسن صورة.
-              </p>
-            </Reveal>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-              <Reveal delay={220}>
-                <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm h-full space-y-2">
-                  <h4 className="font-black text-[#630517] text-lg">رؤيتنا</h4>
-                  <p className="text-[15px] text-slate-600 leading-8">{CLUB_VISION}</p>
-                </div>
-              </Reveal>
-              <Reveal delay={300}>
-                <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm h-full space-y-2">
-                  <h4 className="font-black text-[#630517] text-lg">رسالتنا</h4>
-                  <p className="text-[15px] text-slate-600 leading-8">{CLUB_MISSION}</p>
-                </div>
-              </Reveal>
-            </div>
-          </div>
-
-          <Reveal delay={120}>
-            <div className="relative">
-              <div className="absolute inset-0 bg-[#630517]/10 rounded-3xl blur-2xl transform rotate-3" />
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-200 min-h-[400px] flex flex-col justify-between text-white p-8 sm:p-10 bg-slate-950">
-                <div className="absolute inset-0 z-0">
-                  <img
-                    src={activeSlide.image && activeSlide.image.trim() !== '' ? activeSlide.image : '/header-banner.png'}
-                    alt="شغف وعطاء"
-                    className="w-full h-full object-cover opacity-80 scale-105 transition-all duration-1000"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/header-banner.png';
-                    }}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/40" />
-                </div>
-
-                <div className="relative z-10 flex justify-between items-center">
-                  <div className="w-16 h-16 bg-white/10 backdrop-blur-md rounded-2xl p-2 flex items-center justify-center shadow-lg border border-white/20 overflow-hidden">
-                    <img src="/logo.png" alt="شعار النادي" className="w-full h-full object-contain" />
-                  </div>
-                  <span className="text-xs px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[#F5D061] font-bold border border-white/10">
-                    شغف، عطاء، واحترافية
-                  </span>
-                </div>
-
-                <div className="relative z-10 space-y-3 text-center my-6">
-                  <h3 className="text-2xl sm:text-3xl font-black text-white drop-shadow-md">نادي التمريض</h3>
-                  <p className="text-amber-50 text-sm sm:text-base leading-relaxed font-semibold transition-opacity duration-700 drop-shadow">
-                    {activeSlide.quote}
-                  </p>
-                </div>
-
-                <div className="relative z-10 space-y-3">
-                  <div className="flex justify-center gap-2">
-                    {passionSlides.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        aria-label={`شريحة الشغف ${idx + 1}`}
-                        onClick={() => setCurrentSlide(idx)}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${currentSlide === idx ? 'w-8 bg-[#F5D061]' : 'w-2 bg-white/40'}`}
-                      />
-                    ))}
-                  </div>
-                  <div className="text-center pt-2 text-xs text-[#F5D061] font-black tracking-wider uppercase border-t border-white/10">
-                    جامعة حفر الباطن • كلية التمريض
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white border-y border-slate-200 overflow-hidden">
-        <div className="max-w-6xl mx-auto space-y-10">
-          <Reveal className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="inline-block px-4 py-1.5 rounded-full bg-[#630517]/10 border border-[#630517]/20 text-[#630517] text-xs font-extrabold tracking-widest uppercase">
-              أهدافنا
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900">ستة مقاصد نسير إليها</h2>
-            <p className="text-slate-600 text-[15px] leading-8">
-              ليست شعارات للوحة؛ هي ما نقيس به عمل اللجان وأثر الطالب بعد كل برنامج.
-            </p>
-          </Reveal>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {CLUB_GOALS.map((goal, index) => (
-              <Reveal key={goal.title} delay={index * 70}>
-                <article className="h-full rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-2">
-                  <p className="text-[11px] font-black text-[#F5D061] bg-[#630517] inline-block px-2.5 py-1 rounded-full">
-                    0{index + 1}
-                  </p>
-                  <h3 className="font-black text-[#630517] text-[15px]">{goal.title}</h3>
-                  <p className="text-slate-600 text-[15px] leading-8">{goal.body}</p>
-                </article>
-              </Reveal>
-            ))}
-          </div>
-        </div>
       </section>
 
       <section id="discover-events" className="py-20 bg-slate-100/70 border-t border-slate-200 overflow-hidden scroll-mt-24">
