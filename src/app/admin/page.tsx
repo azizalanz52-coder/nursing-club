@@ -33,7 +33,7 @@ import GamesRadar from '../components/admin/GamesRadar';
 import CaseStudyCompetitionVotes from '../components/admin/CaseStudyCompetitionVotes';
 import CaseStudyTrialVotes from '../components/admin/CaseStudyTrialVotes';
 import CaseStudyFinalsVotes from '../components/admin/CaseStudyFinalsVotes';
-import { DISTINGUISHED_MEMBER_ROLE, emailToPhone, isAdminPhone, isLeadershipRole } from '../lib/authIdentity';
+import { DISTINGUISHED_MEMBER_ROLE, emailToPhone, isAdminPhone, isLeadershipRole, isPrivilegedRole } from '../lib/authIdentity';
 import { CASE_STUDY_DISTINGUISHED_FLAG, syncCaseStudyDistinguished } from '../lib/distinguishedMembers';
 import { canonicalPhone, normalizeUniversityId } from '../lib/certificatesLookup';
 import {
@@ -67,7 +67,7 @@ import {
   type Weekday,
 } from '../lib/newsletter';
 import { isValidUniversityId, linkCertificatesToIdentity, resolveLinkedIdentity } from '../lib/memberIdentity';
-import { isCommitteeLeaderRole, sameMemberName, sameMemberPhone, stampMemberAcceptance } from '../lib/memberAcceptance';
+import { committeeIdFromName, committeeNameFromId, isCommitteeLeaderRole, sameMemberName, sameMemberPhone, stampMemberAcceptance } from '../lib/memberAcceptance';
 import {
   MEDIA_CATEGORIES,
   MEDIA_GALLERY_COL,
@@ -163,6 +163,7 @@ interface UserAccount {
   universityId?: string;
   role?: string;
   assignedCommittee?: string;
+  committee?: string;
   createdAt?: string;
   latestNotification?: string;
   lastActive?: number;
@@ -1601,7 +1602,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
         setUsersLoading(true);
         setUsersLoadError('');
         const usersSnap = await getDocs(collection(db, 'users'));
-        const fetchedUsers = usersSnap.docs.map((docSnap) => omitPassword({ phone: docSnap.id, ...docSnap.data() })) as UserAccount[];
+        const fetchedUsers = usersSnap.docs.map((docSnap) => omitPassword({ ...docSnap.data(), phone: docSnap.id })) as UserAccount[];
         setUsersList(fetchedUsers);
         setUsersLoading(false);
         const staleLeadership = fetchedUsers.filter((user) => isPrivilegedRole(user.role) && (user.assignedCommittee || (user as { committee?: string }).committee));
@@ -1804,6 +1805,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
   const handleRoleChange = async (phone: string, newRole: string) => {
     if (!isSystemAdminUser) return;
     try {
+      await requireAuthUser();
       const userRef = doc(db, 'users', phone);
       const leadership = isPrivilegedRole(newRole);
       await updateDoc(userRef, { 
@@ -1812,32 +1814,104 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
         [CASE_STUDY_DISTINGUISHED_FLAG]: newRole === DISTINGUISHED_MEMBER_ROLE ? false : deleteField(),
         ...(leadership ? { assignedCommittee: deleteField(), committee: deleteField() } : {}),
       });
-      setUsersList(usersList.map((u) => u.phone === phone ? { ...u, role: newRole, ...(leadership ? { assignedCommittee: '' } : {}) } : u));
+      setUsersList(usersList.map((u) => u.phone === phone ? { ...u, role: newRole, ...(leadership ? { assignedCommittee: '', committee: '' } : {}) } : u));
       setModalMessage(`تم تحديث رتبة العضو إلى (${newRole}) بنجاح سحابياً! 🚀`);
       setModalType('success');
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      setModalMessage('حدث خطأ أثناء تحديث الرتبة.');
+      setModalMessage(err?.message || 'حدث خطأ أثناء تحديث الرتبة.');
       setModalType('success');
     }
   };
 
-  const handleAssignedCommitteeChange = async (phone: string, commName: string) => {
-    if (!isSystemAdminUser) return;
+  const memberBelongsToCommittee = (member: CommitteeMember, phone: string, fullName: string) => {
+    return Boolean(
+      (member.phone && sameMemberPhone(member.phone, phone))
+      || (fullName && sameMemberName(member.name, fullName))
+    );
+  };
+
+  const resolveMemberCommittee = (usr: UserAccount, fullName: string) => {
+    const direct = String(usr.assignedCommittee || usr.committee || '').trim();
+    if (direct) return direct;
+    const accepted = requests.find((req) => (
+      sameMemberPhone(String(req.phone || ''), usr.phone)
+      && String(req.status || '').includes('مقبول')
+      && String(req.acceptedCommittee || '').trim()
+    ));
+    if (accepted) return String(accepted.acceptedCommittee);
+    const listed = committees.find((committee) => (
+      (committee.members || []).some((member) => memberBelongsToCommittee(member, usr.phone, fullName))
+    ));
+    return listed ? (listed.name || committeeNameFromId(listed.id)) : '';
+  };
+
+  const handleTransferCommittee = async (phone: string, fullName: string, fromName: string, toName: string) => {
+    if (!isSystemAdminUser || !toName || toName === fromName) return;
     try {
-      const userRef = doc(db, 'users', phone);
-      await updateDoc(userRef, { 
-        assignedCommittee: commName,
-        latestNotification: `تم تعيينك من قبل الإدارة رئيساً لـ (${commName}) 🛡️`
+      await requireAuthUser();
+      await updateDoc(doc(db, 'users', phone), {
+        assignedCommittee: toName,
+        committee: toName,
+        latestNotification: `تم تحويلك إلى (${toName}).`,
       });
-      setUsersList(usersList.map((u) => u.phone === phone ? { ...u, assignedCommittee: commName } : u));
-      setModalMessage(`تم تعيين اللجنة (${commName}) لهذا العضو بنجاح سحابياً! 🚀`);
+
+      const fromId = committeeIdFromName(fromName);
+      const toId = committeeIdFromName(toName);
+      const nextCommittees = committees.map((committee) => ({ ...committee, members: [...(committee.members || [])] }));
+
+      const pullFrom = async (committeeId: string) => {
+        if (!committeeId) return;
+        const ref = doc(db, 'committees', committeeId);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const members = (Array.isArray(data.members) ? data.members : []).filter(
+          (member: CommitteeMember) => !memberBelongsToCommittee(member, phone, fullName)
+        );
+        const patch: Record<string, unknown> = { members };
+        if (sameMemberName(String(data.maleLeader || ''), fullName)) patch.maleLeader = '';
+        if (sameMemberName(String(data.femaleLeader || ''), fullName)) patch.femaleLeader = '';
+        await setDoc(ref, patch, { merge: true });
+        const local = nextCommittees.find((committee) => committee.id === committeeId);
+        if (local) {
+          local.members = members;
+          if (patch.maleLeader === '') local.maleLeader = '';
+          if (patch.femaleLeader === '') local.femaleLeader = '';
+        }
+      };
+
+      const pushTo = async (committeeId: string) => {
+        if (!committeeId) return;
+        const ref = doc(db, 'committees', committeeId);
+        const snap = await getDoc(ref);
+        const data = snap.exists() ? snap.data() : {};
+        const members = Array.isArray(data.members) ? [...data.members] : [];
+        if (!members.some((member: CommitteeMember) => memberBelongsToCommittee(member, phone, fullName))) {
+          members.push({ name: fullName || 'عضو', phone, role: 'عضو', status: 'نشط' });
+        }
+        await setDoc(ref, { members }, { merge: true });
+        const local = nextCommittees.find((committee) => committee.id === committeeId);
+        if (local) local.members = members;
+      };
+
+      await pullFrom(fromId);
+      await pushTo(toId);
+      setCommittees(nextCommittees);
+      setUsersList(usersList.map((user) => (
+        user.phone === phone ? { ...user, assignedCommittee: toName, committee: toName } : user
+      )));
+      setModalMessage(`تم تحويل العضو إلى (${toName}).`);
       setModalType('success');
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      setModalMessage('حدث خطأ أثناء تعيين اللجنة.');
+      setModalMessage(err?.message || 'حدث خطأ أثناء تحويل اللجنة.');
       setModalType('success');
     }
+  };
+
+  const handleAssignedCommitteeChange = async (phone: string, fullName: string, currentName: string, commName: string) => {
+    await handleTransferCommittee(phone, fullName, currentName, commName);
   };
 
   const handleUpdateCaseScore = async (id: string, currentScore: number, delta: number) => {
@@ -5336,6 +5410,16 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                     const matchedReq = requests.find(r => String(r.phone).trim() === String(usr.phone).trim());
                     const displayName = usr.fullName || matchedReq?.fullName || 'مستخدم مسجل';
                     const displayUniversityId = usr.universityId || matchedReq?.universityId || '';
+                    const memberCommittee = resolveMemberCommittee(usr, displayName === 'مستخدم مسجل' ? '' : displayName);
+                    const committeeChoices = [
+                      'لجنة الإعلام',
+                      'لجنة التصميم',
+                      'لجنة تنظيم الفعاليات',
+                      'لجنة الموارد البشرية',
+                      'لجنة العلاقات العامة',
+                      'لجنة المحتوى العلمي',
+                      'لجنة الجودة والتطوير',
+                    ];
 
                     return (
                       <tr key={usr.phone || idx} className="hover:bg-slate-50">
@@ -5355,6 +5439,28 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                           <span className={`block text-[10px] font-bold mt-0.5 ${isOnline ? 'text-emerald-600' : 'text-slate-400'}`}>
                             {isOnline ? '🟢 نشط الآن في الموقع' : '⚪ غير متصل حالياً'}
                           </span>
+                          {memberCommittee ? (
+                            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                              <span className="inline-flex rounded-full bg-[#630517]/10 px-2 py-0.5 text-[10px] font-black text-[#630517]">
+                                {memberCommittee}
+                              </span>
+                              {isSystemAdminUser ? (
+                                <select
+                                  value={committeeChoices.includes(memberCommittee) ? memberCommittee : ''}
+                                  onChange={(e) => handleTransferCommittee(usr.phone, displayName === 'مستخدم مسجل' ? '' : displayName, memberCommittee, e.target.value)}
+                                  className="px-2 py-1 rounded-lg border border-[#630517]/25 text-[10px] font-black text-[#630517] bg-white"
+                                  aria-label={`تحويل ${displayName} إلى لجنة أخرى`}
+                                >
+                                  {!committeeChoices.includes(memberCommittee) ? (
+                                    <option value="">{memberCommittee}</option>
+                                  ) : null}
+                                  {committeeChoices.map((name) => (
+                                    <option key={name} value={name}>{name}</option>
+                                  ))}
+                                </select>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="py-4 text-slate-600 font-mono" dir="ltr">
                           <div className="flex items-center gap-2">
@@ -5417,17 +5523,13 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                         <td className="py-4">
                           {(usr.role?.includes('رئيس لجنة') || usr.role?.includes('رئيسة لجنة') || usr.role?.includes('قائد') || usr.role?.includes('مشرف')) ? (
                             <select
-                              value={usr.assignedCommittee || 'لجنة الإعلام'}
-                              onChange={(e) => handleAssignedCommitteeChange(usr.phone, e.target.value)}
+                              value={committeeChoices.includes(memberCommittee) ? memberCommittee : (usr.assignedCommittee || 'لجنة الإعلام')}
+                              onChange={(e) => handleAssignedCommitteeChange(usr.phone, displayName === 'مستخدم مسجل' ? '' : displayName, memberCommittee, e.target.value)}
                               className="px-3 py-1.5 rounded-xl border border-[#630517]/30 text-xs font-black text-[#630517] bg-[#630517]/5 shadow-sm focus:outline-none"
                             >
-                              <option value="لجنة الإعلام">لجنة الإعلام</option>
-                              <option value="لجنة التصميم">لجنة التصميم</option>
-                              <option value="لجنة تنظيم الفعاليات">لجنة تنظيم الفعاليات</option>
-                              <option value="لجنة الموارد البشرية">لجنة الموارد البشرية</option>
-                              <option value="لجنة العلاقات العامة">لجنة العلاقات العامة</option>
-                              <option value="لجنة المحتوى العلمي">لجنة المحتوى العلمي</option>
-                              <option value="لجنة الجودة والتطوير">لجنة الجودة والتطوير</option>
+                              {committeeChoices.map((name) => (
+                                <option key={name} value={name}>{name}</option>
+                              ))}
                             </select>
                           ) : (
                             <span className="text-slate-400 text-[11px]">غير مخصص</span>
