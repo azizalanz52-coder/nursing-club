@@ -37,12 +37,20 @@ export function isRejectedStatus(status?: string | null) {
 
 export function isCommitteeLeaderRole(role?: string | null) {
   const value = String(role || '');
+  if (!value || value.includes('رئيس النادي') || value.includes('رئيسة النادي') || value.includes('نائبة الرئيس') || value.includes('نائب رئيس')) {
+    return false;
+  }
   return (
     value.includes('قائد') ||
     value.includes('قائدة') ||
     value.includes('رئيس لجنة') ||
     value.includes('رئيسة لجنة') ||
-    value.includes('مشرف')
+    value.includes('رئيس اللجنة') ||
+    value.includes('رئيسة اللجنة') ||
+    value.includes('مشرف لجنة') ||
+    value.includes('مشرفة لجنة') ||
+    value.includes('مشرف اللجنة') ||
+    value.includes('مشرفة اللجنة')
   );
 }
 
@@ -206,10 +214,17 @@ export async function findUserDoc(db: Firestore, phone: string) {
   const variants = phoneVariants(phone);
   const canonical = canonicalPhone(phone) || String(phone || '').trim();
   const ordered = Array.from(new Set([canonical, ...variants].filter(Boolean)));
+  const snaps = await Promise.all(ordered.map(async (id) => {
+    try {
+      return await getDoc(doc(db, 'users', id));
+    } catch (err) {
+      console.error(err);
+      return null;
+    }
+  }));
   let fallback: { id: string; data: Record<string, unknown> } | null = null;
-  for (const id of ordered) {
-    const snap = await getDoc(doc(db, 'users', id));
-    if (!snap.exists()) continue;
+  for (const snap of snaps) {
+    if (!snap?.exists()) continue;
     const data = snap.data();
     const hasProfile = Boolean(data.assignedCommittee || data.committee || data.role || data.fullName);
     if (hasProfile) return { id: snap.id, data };

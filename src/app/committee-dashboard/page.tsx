@@ -243,52 +243,61 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
   const [isUploadingQualityFile, setIsUploadingQualityFile] = useState(false);
 
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      const phone = user ? emailToPhone(user.email) : (localStorage.getItem('userPhone') || '');
-      if (!phone) {
-        alert('الرجاء تسجيل الدخول أولاً.');
-        router.push('/login');
-        return;
-      }
-      localStorage.setItem('userPhone', phone);
-      setUserPhone(phone);
-      const cachedDash = readDashCache(phone);
-      if (isPrivilegedRole(String(cachedDash?.userData?.role || ''))) {
-        router.push('/admin');
-        return;
-      }
-      if (cachedDash) {
-        if (cachedDash.userData) setUserData(cachedDash.userData);
-        if (cachedDash.managedCommitteeId) setManagedCommitteeId(String(cachedDash.managedCommitteeId));
-        setIsCommitteeLeader(Boolean(cachedDash.isCommitteeLeader));
-        setIsQualityTeam(Boolean(cachedDash.isQualityTeam));
-        if (cachedDash.resolvedComm) {
-          setSelectedManagedCommittee(String(cachedDash.resolvedComm));
-          setSelectedMonitoredCommittee(String(cachedDash.resolvedComm));
-          setTargetCommitteeForTask(String(cachedDash.resolvedComm));
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, () => {
+      void (async () => {
+        const user = auth.currentUser || await readyAuthUser(1800);
+        if (cancelled) return;
+        const phone = (user ? emailToPhone(user.email) : '') || localStorage.getItem('userPhone') || '';
+        if (!phone) {
+          setLoading(false);
+          router.push('/login?next=/committee-dashboard');
+          return;
         }
-        setLoading(false);
-      }
-      fetchLeaderData(phone);
-      fetchCommitteeWhatsappLinks();
-      fetchCommitteeTasks();
-      fetchScientificTexts();
-      fetchDesignEventSuggestions();
+        localStorage.setItem('userPhone', phone);
+        setUserPhone(phone);
+        const cachedDash = readDashCache(phone);
+        if (isPrivilegedRole(String(cachedDash?.userData?.role || ''))) {
+          router.push('/admin');
+          return;
+        }
+        if (cachedDash) {
+          if (cachedDash.userData) setUserData(cachedDash.userData);
+          if (cachedDash.managedCommitteeId) setManagedCommitteeId(String(cachedDash.managedCommitteeId));
+          setIsCommitteeLeader(Boolean(cachedDash.isCommitteeLeader));
+          setIsQualityTeam(Boolean(cachedDash.isQualityTeam));
+          if (cachedDash.resolvedComm) {
+            setSelectedManagedCommittee(String(cachedDash.resolvedComm));
+            setSelectedMonitoredCommittee(String(cachedDash.resolvedComm));
+            setTargetCommitteeForTask(String(cachedDash.resolvedComm));
+          }
+          setLoading(false);
+        }
+        fetchLeaderData(phone);
+        fetchCommitteeWhatsappLinks();
+        fetchCommitteeTasks();
+        fetchScientificTexts();
+        fetchDesignEventSuggestions();
 
-      const isHiddenLocally = localStorage.getItem(`warning_hidden_${phone}`);
-      if (isHiddenLocally === 'true') {
-        setWarningHidden(true);
-      }
+        const isHiddenLocally = localStorage.getItem(`warning_hidden_${phone}`);
+        if (isHiddenLocally === 'true') {
+          setWarningHidden(true);
+        }
+      })();
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
     };
   }, [router]);
 
   useEffect(() => {
+    const comm = isQualityTeam ? selectedMonitoredCommittee : selectedManagedCommittee;
+    const commId = committeeIdFromName(comm) || managedCommitteeId;
+    if (commId !== 'media') return;
     return subscribeMediaGallery(db, setMediaGallery);
-  }, []);
+  }, [isQualityTeam, selectedMonitoredCommittee, selectedManagedCommittee, managedCommitteeId]);
 
   useEffect(() => {
     const cached = peekCloudCollection('committee_honor_board');
@@ -743,7 +752,8 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
       const uData = context.data;
 
       if (!uData) {
-        router.push('/login');
+        setLoading(false);
+        router.push('/member');
         return;
       }
       setUserData(uData);
@@ -769,12 +779,13 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
         void fetchIssuedHrCertificates();
       }
       // إذا اللجنة معروفة من الحساب نتخطى مسح كل الطلبات
-      const resolvedId = assignedId || await resolvePortalCommitteeId(db, context.phone || phone, uData);
-      const listed = isCommitteeLeaderRole(roleStr) || !assignedId
-        ? await findListedLeadership(db, fullName)
-        : null;
-      const leaderCommId = listed?.id || assignedId || resolvedId;
-      const isListedLeader = Boolean(listed);
+      const [resolvedId, listed] = await Promise.all([
+        assignedId ? Promise.resolve(assignedId) : resolvePortalCommitteeId(db, context.phone || phone, uData),
+        findListedLeadership(db, fullName),
+      ]);
+      const nameIsListedLeader = Boolean(listed) && (!assignedId || listed?.id === assignedId || isCommitteeLeaderRole(roleStr));
+      const leaderCommId = (nameIsListedLeader ? listed?.id : '') || assignedId || resolvedId;
+      const isListedLeader = nameIsListedLeader;
       const qualityMember = roleStr.includes('جودة') || assigned.includes('جودة') || assigned.includes('الجودة') || resolvedId === 'quality';
 
       if (isCommitteeLeaderRole(roleStr) || isListedLeader || qualityMember) {
@@ -2382,7 +2393,7 @@ const handleDeleteQualityUploadedFile = async (fileId: string) => {
                   disabled={isUploadingQualityFile}
                   className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow hover:bg-indigo-700 cursor-pointer disabled:opacity-60"
                 >
-                  {isUploadingQualityFile ? 'جاري الرفع... انتظر حتى 8 ثوانٍ' : '📤 رفع الملف إلى أرشيف الأدمن'}
+                  {isUploadingQualityFile ? 'جاري الرفع...' : '📤 رفع الملف إلى أرشيف الأدمن'}
                 </button>
               </div>
             </form>

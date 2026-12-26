@@ -4,7 +4,7 @@ import React, { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'rea
 import { db } from '../lib/firebase';
 import { notifyLeadership } from '../lib/userAccounts';
 import { clubConfirm } from '../lib/clubNotice';
-import { filterFilesWithinLimit, requireAuthUser, uploadClubFiles, uploadLimitMessage, uploadingLabel } from '../lib/uploadFile';
+import { filterFilesWithinLimit, uploadClubFiles, uploadLimitMessage, uploadingLabel } from '../lib/uploadFile';
 import {
   DESIGN_KINDS,
   DESIGN_STORAGE_FOLDER,
@@ -51,6 +51,8 @@ export default function DesignWorksBoard({
   const [files, setFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [noticeOk, setNoticeOk] = useState(false);
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<{ eventName: string; contributor: DesignContributor } | null>(null);
   const [preview, setPreview] = useState<{ src: string; title: string; pdf: boolean } | null>(null);
@@ -67,17 +69,19 @@ export default function DesignWorksBoard({
   const handleUpload = async (e: FormEvent) => {
     e.preventDefault();
     if (!eventTitle.trim()) {
-      alert('اكتب اسم الفعالية التي صُمم لها العمل.');
+      setNoticeOk(false);
+      setNotice('اكتب اسم الفعالية التي صُمم لها العمل.');
       return;
     }
     if (files.length === 0) {
-      alert('اختر ملف التصميم أولاً.');
+      setNoticeOk(false);
+      setNotice('اختر ملف التصميم أولاً.');
       return;
     }
     try {
       setIsUploading(true);
-      setProgress(0);
-      await requireAuthUser();
+      setProgress(4);
+      setNotice('');
       if (!String(actorPhone || '').trim()) {
         throw new Error('سجّل الدخول برقم جوالك ثم أعد رفع التصميم.');
       }
@@ -97,7 +101,8 @@ export default function DesignWorksBoard({
       setFiles([]);
       setEventCustom('');
       if (suggestionList.length > 0) setEventPick('');
-      alert('تم رفع التصميم. ظهر في أرشيف اللجنة ولوحة الأدمن، ويُحتسب في رادار الأداء.');
+      setNoticeOk(true);
+      setNotice('تم رفع التصميم. ظهر في أرشيف اللجنة ولوحة الأدمن، ويُحتسب في رادار الأداء.');
     } catch (err: any) {
       console.error(err);
       const raw = String(err?.message || '');
@@ -105,7 +110,8 @@ export default function DesignWorksBoard({
         /canceled|cancelled|firebase storage|storage\//i.test(raw)
           ? 'الرفع انقطع بسبب ضعف الشبكة. أعد المحاولة على واي فاي أو صغّر الصورة.'
           : raw || 'تعذر رفع التصميم. أعد المحاولة.';
-      alert(friendly);
+      setNoticeOk(false);
+      setNotice(friendly);
     } finally {
       setIsUploading(false);
       setProgress(0);
@@ -206,7 +212,10 @@ export default function DesignWorksBoard({
                 e.target.value = '';
                 if (!picked.length) return;
                 const { accepted, rejected } = filterFilesWithinLimit(picked);
-                if (rejected.length > 0) alert(uploadLimitMessage());
+                if (rejected.length > 0) {
+                  setNoticeOk(false);
+                  setNotice(uploadLimitMessage());
+                }
                 if (accepted.length > 0) setFiles((prev) => [...prev, ...accepted]);
               }}
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white cursor-pointer"
@@ -218,10 +227,15 @@ export default function DesignWorksBoard({
             )}
           </div>
           <div className="sm:col-span-2 space-y-2">
+            {notice ? (
+              <p className={`rounded-2xl px-3 py-2 text-center text-xs font-bold leading-relaxed ${noticeOk ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-[#630517] border border-rose-200'}`} role="status">
+                {notice}
+              </p>
+            ) : null}
             <button
               type="submit"
               disabled={isUploading || files.length === 0}
-              className="px-8 py-3 rounded-xl bg-[#630517] text-[#F5D061] font-black text-xs shadow disabled:bg-slate-400"
+              className="px-8 py-3 rounded-xl bg-[#630517] text-[#F5D061] font-black text-xs shadow disabled:bg-slate-400 disabled:cursor-wait"
             >
               {uploadingLabel(isUploading, progress, '+ رفع تصميم للفعالية')}
             </button>

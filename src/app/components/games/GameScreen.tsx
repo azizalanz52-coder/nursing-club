@@ -59,12 +59,17 @@ export default function GameScreen({
             <h2 className="text-2xl font-black">{sessionDropped ? 'جلستك انقطعت' : 'سجّل دخولك عشان تلعب'}</h2>
             <p className="mt-2 text-sm font-medium leading-relaxed">
               {sessionDropped
-                ? 'النتيجة ما تنحفظ في الصدارة إلا والحساب متصل. ادخل مرة ثانية.'
-                : 'الألعاب للحسابات المسجلة، عشان نعرف مين تفاعل اليوم.'}
+                ? 'النتيجة ما تنحفظ في الصدارة إلا والحساب متصل. ادخل مرة ثانية، أو ارجع وتصفح النادي.'
+                : 'اللعب للعضو المسجل حتى تنحفظ نتيجته. الزائر يقدر يرجع لقائمة الألعاب أو يتصفح النادي.'}
             </p>
-            <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="mt-5 inline-flex rounded-2xl bg-[#630517] px-6 py-3 text-sm font-black text-[#F5D061]">
-              تسجيل الدخول
-            </Link>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="inline-flex rounded-2xl bg-[#630517] px-6 py-3 text-sm font-black text-[#F5D061]">
+                تسجيل الدخول
+              </Link>
+              <Link href="/games" className="inline-flex rounded-2xl border border-[#630517]/20 bg-white px-6 py-3 text-sm font-black text-[#630517]">
+                كمّل التصفح
+              </Link>
+            </div>
           </div>
         ) : null}
         {player ? children(player, () => setBoardTick((value) => value + 1)) : null}

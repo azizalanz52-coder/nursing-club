@@ -17,6 +17,7 @@ import {
   updateOwnUniversityId,
 } from '../lib/memberProfile';
 import { ClubIcon, CommitteeIcon, SocialIcon } from '../components/icons';
+import { readyAuthUser } from '../lib/uploadFile';
 
 interface CommitteeData {
   id: string;
@@ -89,24 +90,36 @@ export default function MemberSmartDashboard() {
   const [profileError, setProfileError] = useState('');
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      const phone = user ? emailToPhone(user.email) : (localStorage.getItem('userPhone') || '');
-      const name = localStorage.getItem('userName') || '';
-      setCurrentUserPhone(phone);
-      setCurrentUserName(name);
-      const cached = readPortalCache(phone);
-      if (cached) {
-        setCurrentUserName(cached.name || name);
-        setUserRole(cached.role || 'عضو أساسي');
-        const leadership = isPrivilegedRole(cached.role);
-        setAssignedCommittee(leadership ? '' : (cached.committee || ''));
-        setUserNotification(cached.notification || '');
-        setUserCommitteeData(leadership ? null : cached.committeeData);
-        setLoading(false);
-      }
-      void fetchLinkedData(phone, name);
+    let cancelled = false;
+    const unsub = onAuthStateChanged(auth, () => {
+      void (async () => {
+        const user = auth.currentUser || await readyAuthUser(1800);
+        if (cancelled) return;
+        const phone = (user ? emailToPhone(user.email) : '') || localStorage.getItem('userPhone') || '';
+        const name = localStorage.getItem('userName') || '';
+        setCurrentUserPhone(phone);
+        setCurrentUserName(name);
+        if (!phone) {
+          setLoading(false);
+          return;
+        }
+        const cached = readPortalCache(phone);
+        if (cached) {
+          setCurrentUserName(cached.name || name);
+          setUserRole(cached.role || 'عضو أساسي');
+          const leadership = isPrivilegedRole(cached.role);
+          setAssignedCommittee(leadership ? '' : (cached.committee || ''));
+          setUserNotification(cached.notification || '');
+          setUserCommitteeData(leadership ? null : cached.committeeData);
+          setLoading(false);
+        }
+        void fetchLinkedData(phone, name);
+      })();
     });
-    return () => unsub();
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, []);
 
   const fetchLinkedData = async (phone: string, name: string) => {

@@ -18,15 +18,21 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState('');
   const [universityId, setUniversityId] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!phone || !password) {
-      alert('الرجاء إدخال رقم الجوال وكلمة المرور.');
+      setNotice('أدخل رقم الجوال وكلمة المرور.');
       return;
     }
 
+    setNotice('');
+    setBusy(true);
     try {
       await loginWithPhonePassword(phone, password);
       router.push(safeNextPath());
@@ -35,21 +41,25 @@ export default function LoginPage() {
       if (message.includes('لم يكمل إنشاء الحساب')) {
         setIsRegistering(true);
       }
-      alert(message || 'حدث خطأ أثناء تسجيل الدخول.');
+      setNotice(message || 'تعذر تسجيل الدخول. حاول مرة أخرى.');
+      setBusy(false);
     }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!phone || !password || !fullName.trim() || !universityId.trim()) {
-      alert('الرجاء تعبئة جميع الحقول (الاسم، الجوال، الرقم الجامعي، وكلمة المرور).');
+      setNotice('عبّئ الاسم والجوال والرقم الجامعي وكلمة المرور.');
       return;
     }
     if (password.length < 6) {
-      alert('يجب أن تكون كلمة المرور 6 أحرف أو أرقام على الأقل.');
+      setNotice('كلمة المرور 6 خانات على الأقل.');
       return;
     }
 
+    setNotice('');
+    setBusy(true);
     try {
       await registerWithPhonePassword({
         phone,
@@ -59,7 +69,8 @@ export default function LoginPage() {
       });
       router.push(safeNextPath());
     } catch (err: any) {
-      alert(err?.message || 'حدث خطأ أثناء إنشاء الحساب.');
+      setNotice(err?.message || 'تعذر إنشاء الحساب. حاول مرة أخرى.');
+      setBusy(false);
     }
   };
 
@@ -70,12 +81,18 @@ export default function LoginPage() {
           <h1 className="text-2xl font-black text-slate-950">
             {isRegistering ? 'إنشاء حساب جديد' : 'تسجيل الدخول'}
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 leading-relaxed">
             {isRegistering
-              ? 'إذا ظهر رقمك سابقاً بدون كلمة مرور، أكمل الحساب هنا واختر كلمة المرور بنفسك.'
-              : 'أدخل رقم جوالك وكلمة المرور للمتابعة'}
+              ? 'الحساب يحفظ نقاطك وشهاداتك. إذا ظهر رقمك من قبل بدون كلمة مرور، كمّله من هنا.'
+              : 'الزائر يكمل التصفح بدون حساب. العضو يدخل برقم الجوال وتبقى نقاطه وشهاداته معه.'}
           </p>
         </div>
+
+        {notice ? (
+          <p className="rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-center text-xs font-bold leading-relaxed text-[#630517]" role="alert">
+            {notice}
+          </p>
+        ) : null}
 
         {!isRegistering ? (
           <form onSubmit={handleLogin} className="space-y-4">
@@ -86,29 +103,40 @@ export default function LoginPage() {
                 placeholder="05xxxxxxxx"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
                 dir="ltr"
+                inputMode="tel"
+                autoComplete="username"
+                disabled={busy}
                 required
               />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700">كلمة المرور</label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
-                dir="ltr"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 pl-16 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
+                  dir="ltr"
+                  autoComplete="current-password"
+                  disabled={busy}
+                  required
+                />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#630517]">
+                  {showPassword ? 'إخفاء' : 'إظهار'}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl font-black text-white shadow-lg transition-all cursor-pointer hover:brightness-110"
+              disabled={busy}
+              className="w-full py-3.5 rounded-xl font-black text-white shadow-lg transition-all cursor-pointer hover:brightness-110 disabled:opacity-70 disabled:cursor-wait"
               style={{ background: 'linear-gradient(135deg, #630517 0%, #3a030b 100%)' }}
             >
-              دخول
+              {busy ? 'جاري الدخول...' : 'دخول'}
             </button>
           </form>
         ) : (
@@ -120,7 +148,9 @@ export default function LoginPage() {
                 placeholder="مثال: محمد أحمد"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
+                autoComplete="name"
+                disabled={busy}
                 required
               />
             </div>
@@ -131,41 +161,54 @@ export default function LoginPage() {
                 placeholder="مثال: 2230005939"
                 value={universityId}
                 onChange={(e) => setUniversityId(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
                 dir="ltr"
+                inputMode="numeric"
+                disabled={busy}
                 required
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">رقم الجوال (اسم الدخول)</label>
+              <label className="text-xs font-bold text-slate-700">رقم الجوال</label>
               <input
                 type="text"
                 placeholder="05xxxxxxxx"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
                 dir="ltr"
+                inputMode="tel"
+                autoComplete="username"
+                disabled={busy}
                 required
               />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700">كلمة المرور الجديدة</label>
-              <input
-                type="password"
-                placeholder="6 خانات على الأقل"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517]"
-                dir="ltr"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="6 خانات على الأقل"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 pl-16 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#630517] disabled:bg-slate-50"
+                  dir="ltr"
+                  autoComplete="new-password"
+                  disabled={busy}
+                  required
+                />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#630517]">
+                  {showPassword ? 'إخفاء' : 'إظهار'}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl font-black text-white shadow-lg transition-all cursor-pointer hover:brightness-110"
+              disabled={busy}
+              className="w-full py-3.5 rounded-xl font-black text-white shadow-lg transition-all cursor-pointer hover:brightness-110 disabled:opacity-70 disabled:cursor-wait"
               style={{ background: 'linear-gradient(135deg, #630517 0%, #3a030b 100%)' }}
             >
-              إنشاء الحساب والدخول
+              {busy ? 'جاري إنشاء الحساب...' : 'إنشاء الحساب والدخول'}
             </button>
           </form>
         )}
@@ -173,7 +216,8 @@ export default function LoginPage() {
         <div className="text-center space-y-3 pt-2 border-t border-slate-100">
           <button
             type="button"
-            onClick={() => setIsRegistering(!isRegistering)}
+            onClick={() => { if (!busy) { setNotice(''); setIsRegistering(!isRegistering); } }}
+            disabled={busy}
             className="text-xs font-bold text-[#630517] hover:underline block w-full"
           >
             {isRegistering ? 'لديك حساب بالفعل؟ تسجيل الدخول' : 'ليس لديك حساب؟ إنشاء حساب جديد'}

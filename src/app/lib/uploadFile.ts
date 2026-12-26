@@ -200,9 +200,17 @@ export async function ensureUploadAuth() {
   return auth.currentUser;
 }
 
+async function warmUploadToken(user: NonNullable<typeof auth.currentUser>) {
+  try {
+    await withTimeout(user.getIdToken(false), 2000, 'STORAGE_TIMEOUT');
+  } catch {
+    // الجلسة المحفوظة تكفي للبدء، بدون انتظار تجديد إجباري يعلّق الرفع
+  }
+}
+
 export async function requireAuthUser() {
-  const user = await waitForAuthUser(12000);
-  await user.getIdToken(true);
+  const user = await waitForAuthUser(5000);
+  await warmUploadToken(user);
   return user;
 }
 
@@ -499,8 +507,8 @@ async function uploadToStorage(
   onProgress?: (percent: number) => void,
   timeoutMs?: number
 ) {
-  const user = await waitForAuthUser(12000);
-  await user.getIdToken(true);
+  const user = await waitForAuthUser(5000);
+  await warmUploadToken(user);
 
   const safeFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}${safeExtension(file)}`;
   const storageRef = ref(storage, `${folderPath}/${safeFileName}`);
@@ -508,9 +516,9 @@ async function uploadToStorage(
   const designUpload = folderPath.includes('design');
   onProgress?.(18);
 
-  // التصاميم: مسار مباشر قصير فقط — بدون resumable اللي يلغي الرفع ويطلع "canceled"
-  if (designUpload) {
-    const url = await withTimeout(uploadDirect(file, storageRef, onProgress), Math.min(limit, 22000));
+  // الصور والتصاميم: مسار مباشر قصير. إذا ما تحرك الرفع ننتقل للحفظ المضغوط بدل التعليق
+  if (designUpload || isImageFile(file)) {
+    const url = await withTimeout(uploadDirect(file, storageRef, onProgress), Math.min(limit, 8000));
     onProgress?.(96);
     return url;
   }
@@ -540,6 +548,34 @@ async function uploadToStorage(
   }
 }
 
+let storagePauseUntil = 0;
+
+async function uploadImageFast(
+  file: File,
+  folderPath: string,
+  onProgress?: (percent: number) => void
+) {
+  onProgress?.(8);
+  const payload = await compressImageForUpload(file);
+  onProgress?.(24);
+  if (Date.now() < storagePauseUntil) {
+    const dataUrl = await withTimeout(compressImageToDataUrl(payload), 8000, 'STORAGE_TIMEOUT');
+    onProgress?.(100);
+    return dataUrl;
+  }
+  try {
+    const url = await uploadToStorage(payload, folderPath, onProgress, 7000);
+    onProgress?.(100);
+    return url;
+  } catch {
+    storagePauseUntil = Date.now() + 90_000;
+    onProgress?.(82);
+    const dataUrl = await withTimeout(compressImageToDataUrl(payload), 8000, 'STORAGE_TIMEOUT');
+    onProgress?.(100);
+    return dataUrl;
+  }
+}
+
 export async function uploadMediaFile(
   file: File,
   folderPath: string,
@@ -549,12 +585,11 @@ export async function uploadMediaFile(
     throw new Error(mediaUploadLimitMessage(file));
   }
 
-  let payload = file;
   if (isImageFile(file)) {
-    onProgress?.(8);
-    payload = await compressImageForUpload(file);
-    onProgress?.(20);
+    return uploadImageFast(file, folderPath, onProgress);
   }
+
+  let payload = file;
 
   try {
     return await uploadToStorage(payload, folderPath, onProgress, uploadTimeoutMs(payload));
@@ -606,36 +641,21 @@ export async function uploadClubFile(
 ): Promise<string> {
   assertUploadSize(file);
   onProgress?.(6);
+
+  if (isImageFile(file)) {
+    try {
+      return await uploadImageFast(file, folderPath, onProgress);
+    } catch {
+      throw new Error(
+        folderPath.includes('design')
+          ? 'تعذر رفع التصميم. صغّر الصورة أو استخدم واي فاي ثم أعد المحاولة.'
+          : 'تعذر رفع الصورة. أعد المحاولة على واي فاي.'
+      );
+    }
+  }
+
   let payload = await cloneUploadFile(file);
   assertUploadSize(payload);
-
-  const designUpload = folderPath.includes('design');
-  if (isImageFile(payload)) {
-    onProgress?.(10);
-    // ضغط سريع دائماً للتصاميم عشان الجوال ما يعلق دقائق على ملف كبير
-    if (designUpload || payload.size > 180 * 1024) {
-      payload = await compressImageForUpload(payload);
-    }
-    onProgress?.(22);
-  }
-
-  // صور التصاميم: محاولة رفع قصيرة ثم حفظ مضغوط فوراً بدون رسائل Firebase الإنجليزية
-  if (designUpload && isImageFile(payload)) {
-    try {
-      const url = await uploadToStorage(payload, folderPath, onProgress, 20000);
-      onProgress?.(100);
-      return url;
-    } catch {
-      onProgress?.(78);
-      try {
-        const dataUrl = await withTimeout(compressImageToDataUrl(payload), 12000, 'STORAGE_TIMEOUT');
-        onProgress?.(100);
-        return dataUrl;
-      } catch {
-        throw new Error('تعذر رفع التصميم من الجوال. صغّر الصورة أو استخدم واي فاي ثم أعد المحاولة.');
-      }
-    }
-  }
 
   try {
     return await uploadToStorage(payload, folderPath, onProgress, uploadTimeoutMs(payload));

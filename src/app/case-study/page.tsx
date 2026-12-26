@@ -1451,11 +1451,16 @@ export default function CaseStudyPage() {
       <div className="max-w-3xl mx-auto px-4 py-10 space-y-8" dir="ltr">
         {authReady && !studentPhone.trim() ? (
           <div className="bg-amber-50 border-2 border-[#F5D061] rounded-3xl p-5 text-center space-y-2" dir="rtl">
-            <p className="text-sm font-black text-[#630517]">سجّل دخولك حتى تظهر حالاتك وتُحفظ نقاطك.</p>
-            <p className="text-[11px] text-slate-500 font-medium">كل حساب له حالات مختلفة، وما تظهر قبل الدخول.</p>
-            <Link href={LOGIN_NEXT_HREF} className="inline-flex px-5 py-2.5 rounded-xl bg-[#630517] text-[#F5D061] font-black text-xs">
-              تسجيل الدخول
-            </Link>
+            <p className="text-sm font-black text-[#630517]">الحالات والنقاط تظهر للعضو بعد تسجيل الدخول.</p>
+            <p className="text-[11px] text-slate-500 font-medium">الزائر يقدر يرجع ويتصفح الفعاليات والنادي. العضو يدخل عشان تنحفظ نقاطه.</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link href={LOGIN_NEXT_HREF} className="inline-flex px-5 py-2.5 rounded-xl bg-[#630517] text-[#F5D061] font-black text-xs">
+                تسجيل الدخول
+              </Link>
+              <Link href="/" className="inline-flex px-5 py-2.5 rounded-xl border border-[#630517]/20 bg-white text-[#630517] font-black text-xs">
+                كمّل التصفح
+              </Link>
+            </div>
           </div>
         ) : null}
         {checkingToday ? (

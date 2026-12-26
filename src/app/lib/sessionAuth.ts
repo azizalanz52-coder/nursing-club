@@ -8,13 +8,12 @@ import {
   signOut,
   updatePassword,
 } from 'firebase/auth';
-import { deleteField, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { isAdminPhone, normalizePhone, phoneToEmail } from './authIdentity';
 import { canonicalPhone, normalizeUniversityId, phoneVariants } from './certificatesLookup';
-import { findUserDoc } from './memberAcceptance';
 import { clearStoredUniversityId, isValidUniversityId, linkCertificatesToIdentity, persistUniversityId } from './memberIdentity';
-import { findUserDocsByPhone, isIncompleteUserAccount } from './userAccounts';
+import { isIncompleteUserAccount } from './userAccounts';
 
 function authErrorMessage(err: any) {
   const code = String(err?.code || '');
@@ -82,32 +81,39 @@ async function bootstrapAdmin(phone: string, password: string) {
   }
 }
 
-async function signInAuthWithVariants(phone: string, password: string) {
-  let lastErr: any = null;
-  for (const candidate of phoneAuthCandidates(phone)) {
-    try {
-      await signInWithEmailAndPassword(auth, phoneToEmail(candidate), password);
-      return candidate;
-    } catch (err: any) {
-      lastErr = err;
-      if (!isAuthMiss(err) && !isEmailTaken(err)) throw err;
-    }
-  }
-  throw lastErr || new Error('تعذر تسجيل الدخول.');
+function withTimeout<T>(promise: Promise<T>, ms = 12000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('الاتصال بطيء. تحقق من الشبكة ثم أعد المحاولة.'));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
-async function createAuthWithVariants(phone: string, password: string) {
-  let lastErr: any = null;
-  for (const candidate of phoneAuthCandidates(phone)) {
-    try {
-      await createUserWithEmailAndPassword(auth, phoneToEmail(candidate), password);
-      return candidate;
-    } catch (err: any) {
-      lastErr = err;
-      if (!isEmailTaken(err) && !isAuthMiss(err)) throw err;
-    }
-  }
-  throw lastErr || new Error('تعذر إنشاء الحساب.');
+async function signInId(id: string, password: string) {
+  await withTimeout(signInWithEmailAndPassword(auth, phoneToEmail(id), password));
+  return id;
+}
+
+async function signInOnce(phone: string, password: string) {
+  return signInId(canonicalPhone(phone) || normalizePhone(phone), password);
+}
+
+async function lookupProfile(phone: string) {
+  const ids = phoneAuthCandidates(phone);
+  const snaps = await withTimeout(Promise.all(ids.map((id) => getDoc(doc(db, 'users', id)))), 8000);
+  const hit = snaps.find((snap) => snap.exists());
+  if (!hit) return null;
+  return { id: hit.id, data: hit.data() as Record<string, any> };
 }
 
 async function finishLogin(profileId: string, profile?: Record<string, any> | null) {
@@ -135,31 +141,39 @@ async function finishLogin(profileId: string, profile?: Record<string, any> | nu
 
 export async function loginWithPhonePassword(phone: string, password: string) {
   const cleanPhone = normalizePhone(phone);
+  const canonical = canonicalPhone(cleanPhone) || cleanPhone;
 
   try {
-    await signInAuthWithVariants(cleanPhone, password);
+    await signInOnce(canonical, password);
   } catch (err: any) {
+    if (!isAuthMiss(err) && !isAdminPhone(cleanPhone)) {
+      throw new Error(authErrorMessage(err));
+    }
     if (isAdminPhone(cleanPhone)) {
-      await bootstrapAdmin(cleanPhone, password);
-      await signInWithEmailAndPassword(auth, phoneToEmail(cleanPhone), password);
+      await withTimeout(bootstrapAdmin(cleanPhone, password), 12000);
+      await signInOnce(canonical, password);
     } else {
-      const phoneDocs = await findUserDocsByPhone(db, cleanPhone);
-      const foundLegacy = await findUserDoc(db, cleanPhone);
-      if (!foundLegacy && phoneDocs.length === 0) {
+      const profile = await lookupProfile(cleanPhone);
+      if (!profile) {
         throw new Error('رقم الجوال غير مسجل في النظام. يمكنك إنشاء حساب جديد.');
       }
-
-      const profile = foundLegacy || phoneDocs[0];
-      if (profile && isIncompleteUserAccount(profile.data)) {
+      if (isIncompleteUserAccount(profile.data)) {
         throw new Error('هذا الرقم لم يكمل إنشاء الحساب بعد. استخدم إنشاء حساب جديد.');
       }
-
-      throw new Error('كلمة المرور غير صحيحة.');
+      if (profile.id !== canonical) {
+        try {
+          await signInId(profile.id, password);
+        } catch {
+          throw new Error('كلمة المرور غير صحيحة.');
+        }
+      } else {
+        throw new Error('كلمة المرور غير صحيحة.');
+      }
     }
   }
 
-  const found = await findUserDoc(db, cleanPhone);
-  const profileId = found?.id || canonicalPhone(cleanPhone) || cleanPhone;
+  const found = await lookupProfile(cleanPhone);
+  const profileId = found?.id || canonical;
   return finishLogin(profileId, found?.data);
 }
 
@@ -184,22 +198,22 @@ export async function registerWithPhonePassword(payload: {
     throw new Error('يجب أن تكون كلمة المرور 6 أحرف أو أرقام على الأقل.');
   }
 
-  const existingFound = await findUserDoc(db, cleanPhone);
+  const existingFound = await lookupProfile(cleanPhone);
   const existing = existingFound?.data;
-  const profileId = existingFound?.id || canonicalPhone(cleanPhone) || cleanPhone;
+  const profileId = canonicalPhone(cleanPhone) || existingFound?.id || cleanPhone;
 
   if (existing && !isIncompleteUserAccount(existing)) {
-    throw new Error('رقم الجوال مسجل مسبقاً. سجّلي الدخول، وإذا نسيتِ كلمة المرور اطلبي إعادة تعيينها من الإدارة.');
+    throw new Error('رقم الجوال مسجل مسبقاً. سجّل الدخول، وإذا نسيت كلمة المرور اطلب إعادة تعيينها من الإدارة.');
   }
 
   try {
-    await createAuthWithVariants(profileId, password);
+    await withTimeout(createUserWithEmailAndPassword(auth, phoneToEmail(profileId), password));
   } catch (err: any) {
     if (isEmailTaken(err)) {
       try {
-        await signInAuthWithVariants(profileId, password);
+        await signInOnce(profileId, password);
       } catch {
-        throw new Error('رقم الجوال مسجل مسبقاً. سجّلي الدخول أو اطلبي من الإدارة إعادة تعيين كلمة المرور.');
+        throw new Error('رقم الجوال مسجل مسبقاً. سجّل الدخول أو اطلب من الإدارة إعادة تعيين كلمة المرور.');
       }
     } else {
       throw new Error(authErrorMessage(err));
@@ -224,11 +238,7 @@ export async function registerWithPhonePassword(payload: {
 
   await persistSession(profileId, fullName, universityId);
   if (universityId) {
-    try {
-      await linkCertificatesToIdentity(db, profileId, universityId);
-    } catch (err) {
-      console.error(err);
-    }
+    void linkCertificatesToIdentity(db, profileId, universityId).catch((err) => console.error(err));
   }
   return { phone: profileId, fullName, claimed: Boolean(existingFound) };
 }

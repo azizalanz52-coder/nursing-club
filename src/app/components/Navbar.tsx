@@ -84,6 +84,19 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!userPhone) return;
+    const beat = () => {
+      if (document.visibilityState === 'visible') void updateUserPresence(userPhone);
+    };
+    const timer = window.setInterval(beat, 60_000);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [userPhone]);
+
+  useEffect(() => {
+    if (!userPhone) return;
 
     let cancelled = false;
     let unsubscribe = () => {};
@@ -129,20 +142,21 @@ export default function Navbar() {
           setAssignedCommittee(acceptance.acceptedCommittee);
         }
       }
-      const needsLeadershipLookup = !privileged && !hasCommittee && !acceptanceCommittee;
+      const roleStr = String(userDoc?.data?.role || '');
+      if (isCommitteeLeaderRole(roleStr)) setListedAsLeader(true);
+      const needsLeadershipLookup = !privileged && !isCommitteeLeaderRole(roleStr);
       if (needsLeadershipLookup) {
         const listed = await findListedLeadership(db, String(userDoc?.data?.fullName || storedName));
+        const assignedId = committeeIdFromName(String(userDoc?.data?.assignedCommittee || userDoc?.data?.committee || acceptanceCommittee || ''));
+        const leadsThisCommittee = Boolean(listed) && (!assignedId || listed?.id === assignedId);
         if (!cancelled) {
-          setListedAsLeader(Boolean(listed));
-          if (listed?.name) setAssignedCommittee(listed.name);
+          setListedAsLeader(leadsThisCommittee);
+          if (leadsThisCommittee && listed?.name && !hasCommittee && !acceptanceCommittee) setAssignedCommittee(listed.name);
         }
-        if (!cancelled && !listed?.name) {
+        if (!cancelled && !hasCommittee && !acceptanceCommittee && !leadsThisCommittee) {
           const portalId = await resolvePortalCommitteeId(db, userPhone, userDoc?.data || null);
           if (portalId) setAssignedCommittee(committeeNameFromId(portalId) || portalId);
         }
-      } else {
-        const roleStr = String(userDoc?.data?.role || '');
-        if (isCommitteeLeaderRole(roleStr)) setListedAsLeader(true);
       }
 
       const userRef = doc(db, 'users', userDoc?.id || userPhone);

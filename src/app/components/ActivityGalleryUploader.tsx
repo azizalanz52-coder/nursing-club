@@ -9,8 +9,8 @@ import { sortEventsByLatest, type ClubEvent } from '../lib/clubEvents';
 import {
   DISCOVER_GALLERY_FOLDER,
   DISCOVER_GALLERY_MAX_PHOTOS,
-  ensureUploadAuth,
   filterFilesWithinLimit,
+  readyAuthUser,
   uploadClubFile,
   uploadingLabel,
 } from '../lib/uploadFile';
@@ -56,6 +56,8 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
   const [pickedFiles, setPickedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [noticeOk, setNoticeOk] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,17 +112,20 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
     e.preventDefault();
     const event = events.find((item) => item.id === selectedEventId);
     if (!event) {
-      alert('اختر اسم الفعالية أولاً. الأسماء تأتي من قسم الفعاليات.');
+      setNoticeOk(false);
+      setNotice('اختر اسم الفعالية أولاً.');
       return;
     }
     if (pickedFiles.length === 0) {
-      alert('اختر صورة أولاً.');
+      setNoticeOk(false);
+      setNotice('اختر صورة أولاً.');
       return;
     }
     const used = countEventGalleryPhotos([], files, event.id);
     const room = DISCOVER_GALLERY_MAX_PHOTOS - used;
     if (room <= 0) {
-      alert(`فعالية ${event.title} وصلت حد ${DISCOVER_GALLERY_MAX_PHOTOS} صورة. الصور المرفوضة ما تحسب من هذا الحد.`);
+      setNoticeOk(false);
+      setNotice(`فعالية ${event.title} وصلت حد ${DISCOVER_GALLERY_MAX_PHOTOS} صورة.`);
       return;
     }
     const queue = pickedFiles.slice(0, room);
@@ -130,13 +135,14 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
     try {
       setIsUploading(true);
       setProgress(4);
+      setNotice('');
       try {
         wakeLock = (await navigator.wakeLock?.request('screen')) || null;
       } catch {
         wakeLock = null;
       }
-      const existing = await ensureUploadAuth();
-      if (!existing) throw new Error('تعذر تثبيت جلسة الرفع. أعد فتح الصفحة وحاول مرة ثانية.');
+      const existing = auth.currentUser || await readyAuthUser(2500);
+      if (!existing) throw new Error('سجّل الدخول ثم أعد رفع الصورة.');
 
       const failed: string[] = [];
       let saved = 0;
@@ -168,14 +174,16 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
       }
       if (saved === 0) throw new Error(failed[0] || 'تعذر رفع الصور. أعد المحاولة.');
       const extra = leftOut > 0 ? ` بقيت ${leftOut} صورة لأن الفعالية وصلت حد ${DISCOVER_GALLERY_MAX_PHOTOS}.` : '';
-      alert(
+      setNoticeOk(failed.length === 0);
+      setNotice(
         failed.length
           ? `وصلت ${saved} صورة لاعتماد الإدارة.${extra} تعذر: ${failed.join('، ')}.`
-          : `تم رفع ${saved} صورة لفعالية «${event.title}». بانتظار اعتماد الإدارة، والعدد محسوب لك حتى لو انرفضت.${extra}`
+          : `تم رفع ${saved} صورة لفعالية «${event.title}». بانتظار اعتماد الإدارة.${extra}`
       );
     } catch (err: any) {
       console.error(err);
-      alert(err?.message || 'تعذر رفع ملفات المعرض.');
+      setNoticeOk(false);
+      setNotice(err?.message || 'تعذر رفع الصور. أعد المحاولة.');
     } finally {
       setIsUploading(false);
       setProgress(0);
@@ -227,9 +235,15 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
               e.target.value = '';
               if (!picked.length) return;
               const images = picked.filter((file) => file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name));
-              if (images.length < picked.length) alert('الرفع للصور فقط.');
+              if (images.length < picked.length) {
+                setNoticeOk(false);
+                setNotice('الرفع للصور فقط.');
+              }
               const { accepted, rejected } = filterFilesWithinLimit(images);
-              if (rejected.length > 0) alert('بعض الصور أكبر من 8 ميغابايت ولم تُضف.');
+              if (rejected.length > 0) {
+                setNoticeOk(false);
+                setNotice('بعض الصور أكبر من 8 ميغابايت ولم تُضف.');
+              }
               if (accepted.length > 0) setPickedFiles((prev) => [...prev, ...accepted]);
             }}
             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white cursor-pointer"
@@ -247,13 +261,23 @@ export default function ActivityGalleryUploader({ uploaderName, uploaderPhone, o
           </div>
         )}
 
+        {notice ? (
+          <p className={`rounded-2xl px-3 py-2 text-center text-xs font-bold leading-relaxed ${noticeOk ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-[#630517] border border-rose-200'}`} role="status">
+            {notice}
+          </p>
+        ) : null}
         <button
           type="submit"
           disabled={isUploading || pickedFiles.length === 0 || !selectedEventId}
-          className="bg-purple-600 text-white px-8 py-3 rounded-xl font-black text-xs shadow hover:bg-purple-700 disabled:bg-slate-400 cursor-pointer"
+          className="bg-purple-600 text-white px-8 py-3 rounded-xl font-black text-xs shadow hover:bg-purple-700 disabled:bg-slate-400 disabled:cursor-wait cursor-pointer"
         >
           {uploadingLabel(isUploading, progress, 'رفع إلى معرض الأنشطة')}
         </button>
+        {isUploading ? (
+          <div className="h-2 overflow-hidden rounded-full bg-purple-100">
+            <div className="h-full bg-purple-600 transition-all duration-200" style={{ width: `${Math.max(progress, 8)}%` }} />
+          </div>
+        ) : null}
       </form>
 
       <div className="space-y-3 pt-2 border-t border-slate-100">

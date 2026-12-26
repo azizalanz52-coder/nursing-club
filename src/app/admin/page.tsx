@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { db } from '../lib/firebase';
 import { writeCloudCollection } from '../lib/cloudCache';
-import { arrayUnion, collection, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, addDoc, increment, deleteField } from 'firebase/firestore';
+import { arrayUnion, collection, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, addDoc, increment, deleteField, onSnapshot } from 'firebase/firestore';
 import { isIncompleteUserAccount, notifyCommitteeByKeyword, omitPassword, setUserPasswordOnPhone } from '../lib/userAccounts';
 import { formatScientificDate, groupTextsByArchiveTitle, scientificArchiveTitle, scientificPdfUrl, scientificStatusLabel } from '../lib/scientificTexts';
 import { DISCOVER_GALLERY_FOLDER, DISCOVER_GALLERY_MAX_PHOTOS, filterFilesWithinLimit, filterMediaFilesWithinLimit, isOverUploadLimit, isPlaceholderCertMedia, mediaUploadLimitMessage, requireAuthUser, uploadClubFile, uploadClubFiles, uploadLimitMessage, uploadMediaFiles, uploadingLabel } from '../lib/uploadFile';
@@ -67,7 +67,7 @@ import {
   type Weekday,
 } from '../lib/newsletter';
 import { isValidUniversityId, linkCertificatesToIdentity, resolveLinkedIdentity } from '../lib/memberIdentity';
-import { committeeIdFromName, committeeNameFromId, isCommitteeLeaderRole, sameMemberName, sameMemberPhone, stampMemberAcceptance } from '../lib/memberAcceptance';
+import { committeeIdFromName, committeeNameFromId, findUserDoc, isCommitteeLeaderRole, sameMemberName, sameMemberPhone, stampMemberAcceptance } from '../lib/memberAcceptance';
 import {
   MEDIA_CATEGORIES,
   MEDIA_GALLERY_COL,
@@ -218,6 +218,46 @@ function isPdfCert(src: string) {
   return lower.includes('application/pdf') || lower.includes('.pdf');
 }
 
+const ONLINE_WINDOW_MS = 3 * 60 * 1000;
+
+function lastActiveMs(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value);
+  if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  if (value && typeof value === 'object' && 'seconds' in value) {
+    const seconds = Number((value as { seconds?: unknown }).seconds);
+    if (Number.isFinite(seconds)) return seconds * 1000;
+  }
+  return 0;
+}
+
+function arabicCount(count: number, one: string, two: string, few: string, many: string) {
+  if (count === 1) return one;
+  if (count === 2) return two;
+  if (count >= 3 && count <= 10) return `${count} ${few}`;
+  return `${count} ${many}`;
+}
+
+function presenceLabel(lastActive: unknown, now: number) {
+  const at = lastActiveMs(lastActive);
+  if (!at) return 'ما دخل الموقع بعد';
+  const diff = Math.max(0, now - at);
+  if (diff < ONLINE_WINDOW_MS) return 'نشط الآن في الموقع';
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 60) return `آخر اتصال منذ ${arabicCount(Math.max(1, minutes), 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `آخر اتصال منذ ${arabicCount(hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}`;
+  const days = Math.floor(hours / 24);
+  return `آخر اتصال منذ ${arabicCount(days, 'يوم', 'يومين', 'أيام', 'يوم')}`;
+}
+
+function isRecentlyActive(lastActive: unknown, now: number) {
+  const at = lastActiveMs(lastActive);
+  return Boolean(at) && now - at < ONLINE_WINDOW_MS;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   
@@ -366,25 +406,24 @@ export default function AdminDashboard() {
         }
 
         const phone = emailToPhone(firebaseUser.email);
-        localStorage.setItem('userPhone', phone);
         sessionStorage.removeItem('adminToken');
 
         if (isAdminPhone(phone)) {
+          localStorage.setItem('userPhone', phone);
           setIsSystemAdminUser(true);
           setIsPresidentsRole(true);
           setAdminReady(true);
           return;
         }
 
-        const userRef = doc(db, 'users', phone);
-        const userSnap = await getDoc(userRef);
-
-        if (!userSnap.exists()) {
-          router.push('/');
+        const found = await findUserDoc(db, phone);
+        if (!found) {
+          router.push('/member');
           return;
         }
+        localStorage.setItem('userPhone', found.id);
 
-        const userRole = String(userSnap.data()?.role || 'عضو أساسي');
+        const userRole = String(found.data?.role || 'عضو أساسي');
 
         if (userRole === 'System Admin') {
           setIsSystemAdminUser(true);
@@ -1587,6 +1626,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
   const [usersList, setUsersList] = useState<UserAccount[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [usersLoadError, setUsersLoadError] = useState('');
+  const [presenceNow, setPresenceNow] = useState(() => Date.now());
   const [showIncompleteUsers, setShowIncompleteUsers] = useState(false);
   const [isCleaningIncompleteUsers, setIsCleaningIncompleteUsers] = useState(false);
 
@@ -1631,6 +1671,23 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
 
     fetchCloudData();
   }, [adminReady]);
+
+  useEffect(() => {
+    if (!adminReady || activeTab !== 'users-manager') return;
+    setPresenceNow(Date.now());
+    const tick = window.setInterval(() => setPresenceNow(Date.now()), 30000);
+    const unsub = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        setUsersList(snap.docs.map((docSnap) => omitPassword({ ...docSnap.data(), phone: docSnap.id })) as UserAccount[]);
+      },
+      (err) => console.error(err)
+    );
+    return () => {
+      window.clearInterval(tick);
+      unsub();
+    };
+  }, [adminReady, activeTab]);
 
   const tabLoadedRef = React.useRef<Record<string, boolean>>({});
 
@@ -5293,6 +5350,17 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                 </p>
                 {usersLoading ? <p className="text-xs font-bold text-[#630517] mt-1">جاري تحميل الحسابات والرتب...</p> : null}
                 {usersLoadError ? <p className="text-xs font-bold text-red-600 mt-1">{usersLoadError}</p> : null}
+                {!usersLoading ? (
+                  <p className="text-xs font-bold text-emerald-700 mt-1">
+                    {(() => {
+                      const onlineNames = completeRegisteredUsers
+                        .filter((usr) => isRecentlyActive(usr.lastActive, presenceNow))
+                        .map((usr) => usr.fullName || usr.phone);
+                      if (onlineNames.length === 0) return 'الآن في الموقع: أنت فقط، وما فيه عضو ظاهر غيرك.';
+                      return `الآن في الموقع: أنت، و${onlineNames.join('، ')}`;
+                    })()}
+                  </p>
+                ) : null}
                 <p className="text-[11px] text-slate-400 mt-1">
                   المشرف العام ونائبة الرئيس يدخلون لوحة القيادة التشغيلية (طلبات، لجان، نشرة، شهادات). تغيير الرتب يبقى لمدير النظام فقط.
                 </p>
@@ -5406,7 +5474,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                   </tr>
 
                   {filteredAndSortedUsers.map((usr, idx) => {
-                    const isOnline = usr.lastActive && (Date.now() - usr.lastActive < 4 * 60 * 1000);
+                    const isOnline = isRecentlyActive(usr.lastActive, presenceNow);
                     const matchedReq = requests.find(r => String(r.phone).trim() === String(usr.phone).trim());
                     const displayName = usr.fullName || matchedReq?.fullName || 'مستخدم مسجل';
                     const displayUniversityId = usr.universityId || matchedReq?.universityId || '';
@@ -5437,7 +5505,7 @@ const handleEditStudentAchievementClick = (ach: StudentAchievement) => {
                             </button>
                           </div>
                           <span className={`block text-[10px] font-bold mt-0.5 ${isOnline ? 'text-emerald-600' : 'text-slate-400'}`}>
-                            {isOnline ? '🟢 نشط الآن في الموقع' : '⚪ غير متصل حالياً'}
+                            {isOnline ? '🟢 نشط الآن في الموقع' : presenceLabel(usr.lastActive, presenceNow)}
                           </span>
                           {memberCommittee ? (
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
