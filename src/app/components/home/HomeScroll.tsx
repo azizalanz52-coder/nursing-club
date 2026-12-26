@@ -91,7 +91,7 @@ export default function HomeScroll() {
       if (mode === 'off') return;
       const linked = mode === 'mobile';
       const y = linked ? 20 : 16;
-      root.querySelectorAll('section, footer').forEach((block) => bindBlock(block, y, linked));
+      root.querySelectorAll('section').forEach((block) => bindBlock(block, y, linked));
       ScrollTrigger.refresh();
       showIfPassed();
     };
